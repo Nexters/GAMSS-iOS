@@ -35,6 +35,25 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             tabNavigationStack {
+                let purchaseRepository = DefaultPurchaseRepository(networkManager: NetworkManager.shared)
+                TokenPurchaseView(
+                    viewModel: TokenPurchaseViewModel(
+                        fetchPurchasableProductsUseCase: FetchPurchasableProductsUseCase(
+                            purchaseRepository: purchaseRepository
+                        ),
+                        purchaseTokenUseCase: PurchaseTokenUseCase(
+                            purchaseRepository: purchaseRepository
+                        ),
+                        fetchTokenBalanceUseCase: FetchTokenBalanceUseCase(
+                            purchaseRepository: purchaseRepository
+                        )
+                    )
+                )
+            }
+            .tabItem { tabLabel(for: .shop) }
+            .tag(MainTab.shop)
+
+            tabNavigationStack {
                 ArchiveView(viewModel: ArchiveViewModel())
             }
             .tabItem { tabLabel(for: .archive) }
