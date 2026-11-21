@@ -10,9 +10,6 @@ import Foundation
 enum SettingSection: CaseIterable, Identifiable {
     case account
     case service
-    #if DEBUG
-    case debug
-    #endif
 
     var id: Self { self }
 
@@ -22,10 +19,6 @@ enum SettingSection: CaseIterable, Identifiable {
             [.accountInfo]
         case .service:
             [.privacyPolicy, .appVersion]
-        #if DEBUG
-        case .debug:
-            [.debugTokenPurchase]
-        #endif
         }
     }
 }
@@ -34,9 +27,6 @@ enum SettingItem: Identifiable {
     case accountInfo
     case privacyPolicy
     case appVersion
-    #if DEBUG
-    case debugTokenPurchase
-    #endif
 
     var id: Self { self }
 
@@ -48,10 +38,6 @@ enum SettingItem: Identifiable {
             "개인정보 처리방침"
         case .appVersion:
             "앱 버전"
-        #if DEBUG
-        case .debugTokenPurchase:
-            "토큰 충전 (디버그)"
-        #endif
         }
     }
 
@@ -69,10 +55,6 @@ enum SettingItem: Identifiable {
             .web(Environment.privacyPolicyURL)
         case .appVersion:
             .none
-        #if DEBUG
-        case .debugTokenPurchase:
-            .navigate
-        #endif
         }
     }
 
@@ -82,10 +64,6 @@ enum SettingItem: Identifiable {
             true
         case .privacyPolicy, .appVersion:
             false
-        #if DEBUG
-        case .debugTokenPurchase:
-            false
-        #endif
         }
     }
 }

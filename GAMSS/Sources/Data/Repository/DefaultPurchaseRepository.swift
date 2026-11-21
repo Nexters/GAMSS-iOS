@@ -40,10 +40,12 @@ actor DefaultPurchaseRepository: PurchaseRepository {
         let tokenAmountById = Dictionary(uniqueKeysWithValues: catalog.map { ($0.productId, $0.tokenAmount) })
         let storeProducts = try await Product.products(for: catalog.map(\.productId))
 
-        return storeProducts.compactMap { storeProduct in
-            guard let tokenAmount = tokenAmountById[storeProduct.id] else { return nil }
-            return PurchasableProduct(id: storeProduct.id, tokenAmount: tokenAmount, displayPrice: storeProduct.displayPrice)
-        }
+        return storeProducts
+            .compactMap { storeProduct in
+                guard let tokenAmount = tokenAmountById[storeProduct.id] else { return nil }
+                return PurchasableProduct(id: storeProduct.id, tokenAmount: tokenAmount, displayPrice: storeProduct.displayPrice)
+            }
+            .sorted { $0.tokenAmount < $1.tokenAmount }
     }
 
     func purchase(productId: String) async throws -> PurchaseResult {
