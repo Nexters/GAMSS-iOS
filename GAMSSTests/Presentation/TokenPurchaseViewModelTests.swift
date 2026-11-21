@@ -13,6 +13,8 @@ private final class MockPurchaseRepository: PurchaseRepository {
     var stubbedPurchaseResult: Result<PurchaseResult, Error> = .success(.userCancelled)
     var stubbedBalanceResult: Result<PurchasedTokenBalance, Error> = .success(PurchasedTokenBalance(balance: 0))
     private(set) var lastPurchaseProductId: String?
+    var pauseUntilResumed = false
+    private var resumeContinuation: CheckedContinuation<Void, Never>?
 
     func fetchProducts() async throws -> [PurchasableProduct] {
         try stubbedProductsResult.get()
@@ -20,11 +22,18 @@ private final class MockPurchaseRepository: PurchaseRepository {
 
     func purchase(productId: String) async throws -> PurchaseResult {
         lastPurchaseProductId = productId
+        if pauseUntilResumed {
+            await withCheckedContinuation { resumeContinuation = $0 }
+        }
         return try stubbedPurchaseResult.get()
     }
 
     func fetchTokenBalance() async throws -> PurchasedTokenBalance {
         try stubbedBalanceResult.get()
+    }
+
+    func resumePurchase() {
+        resumeContinuation?.resume()
     }
 }
 
@@ -93,5 +102,30 @@ final class TokenPurchaseViewModelTests: XCTestCase {
         await viewModel.purchase(productId: "token_300000")
 
         XCTAssertNotNil(viewModel.toastMessage)
+    }
+
+    func test_purchase_whileInFlight_tracksOnlyThatProductId_thenClearsOnCompletion() async {
+        let repository = MockPurchaseRepository()
+        repository.pauseUntilResumed = true
+        repository.stubbedPurchaseResult = .success(.success(creditedTokens: 300_000, newBalance: 300_000))
+        let viewModel = makeViewModel(repository: repository)
+
+        let purchaseTask = Task { await viewModel.purchase(productId: "token_300000") }
+
+        var observedDuringFlight: String?
+        for _ in 0..<100 {
+            if viewModel.purchasingProductId != nil {
+                observedDuringFlight = viewModel.purchasingProductId
+                break
+            }
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+
+        XCTAssertEqual(observedDuringFlight, "token_300000")
+
+        repository.resumePurchase()
+        await purchaseTask.value
+
+        XCTAssertNil(viewModel.purchasingProductId)
     }
 }

@@ -73,9 +73,9 @@ struct TokenPurchaseView: View {
             Image(cardImageName(for: product.tokenAmount))
                 .resizable()
                 .scaledToFit()
+                .opacity(viewModel.purchasingProductId == product.id ? 0.5 : 1)
         }
         .buttonStyle(.plain)
-        .disabled(viewModel.isSubmitting)
         .frame(maxWidth: .infinity)
     }
 

@@ -13,6 +13,7 @@ final class TokenPurchaseViewModel: ObservableObject {
     @Published private(set) var products: [PurchasableProduct] = []
     @Published private(set) var balance = 0
     @Published private(set) var isSubmitting = false
+    @Published private(set) var purchasingProductId: String?
     @Published private(set) var toastMessage: String?
 
     private let fetchPurchasableProductsUseCase: FetchPurchasableProductsUseCase
@@ -42,7 +43,11 @@ final class TokenPurchaseViewModel: ObservableObject {
     func purchase(productId: String) async {
         guard !isSubmitting else { return }
         isSubmitting = true
-        defer { isSubmitting = false }
+        purchasingProductId = productId
+        defer {
+            isSubmitting = false
+            purchasingProductId = nil
+        }
 
         do {
             let result = try await purchaseTokenUseCase.execute(productId: productId)
