@@ -63,7 +63,11 @@ struct GameListView: View {
     private func destination(for game: GameListItem) -> some View {
         switch game {
         case .clicker:
-            ClickerGameView(viewModel: ClickerGameViewModel())
+            ClickerGameView(
+                viewModel: ClickerGameViewModel(
+                    saveClickerGameRecordUseCase: DefaultSaveClickerGameRecordUseCase()
+                )
+            )
         }
     }
 }

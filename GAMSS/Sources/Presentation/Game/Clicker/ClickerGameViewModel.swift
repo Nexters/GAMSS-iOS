@@ -13,16 +13,20 @@ final class ClickerGameViewModel: ObservableObject {
     static let roundDuration: TimeInterval = 30
     static let pointsPerTap = 1
     static let tickInterval: TimeInterval = 0.1
+    static let fullFillScore = 80
 
-    @Published private(set) var remainingTime: TimeInterval
+    @Published private(set) var elapsedTime: TimeInterval
     @Published private(set) var score: Int
     @Published private(set) var isPlaying: Bool
     @Published private(set) var isFinished: Bool
 
+    private let saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase
     private var timerTask: Task<Void, Never>?
+    private var hasSavedCurrentRound = false
 
-    init() {
-        remainingTime = Self.roundDuration
+    init(saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase = DefaultSaveClickerGameRecordUseCase()) {
+        self.saveClickerGameRecordUseCase = saveClickerGameRecordUseCase
+        elapsedTime = 0
         score = 0
         isPlaying = false
         isFinished = false
@@ -33,7 +37,11 @@ final class ClickerGameViewModel: ObservableObject {
     }
 
     var formattedTime: String {
-        String(format: "%.1f초", remainingTime)
+        String(format: "%.1f초", elapsedTime)
+    }
+
+    var fillProgress: Double {
+        min(1, Double(score) / Double(Self.fullFillScore))
     }
 
     /// 화면 진입 시 한 번만 돌린다. 이미 진행 중이거나 끝난 라운드를 다시 시작하지 않는다.
@@ -59,27 +67,51 @@ final class ClickerGameViewModel: ObservableObject {
     func tap() {
         guard isPlaying else { return }
         score += Self.pointsPerTap
+        guard fillProgress >= 1 else { return }
+        finishRound()
+        saveIfGaugeFilled()
     }
 
-    /// 0.1초마다 남은 시간을 깎고, 0이 되면 입력을 막는다.
+    /// 0.1초마다 경과 시간을 올리고, 30초가 되면 입력을 막는다.
     private func advanceTime(by delta: TimeInterval) {
         guard isPlaying else { return }
 
-        remainingTime = max(0, remainingTime - delta)
-        if remainingTime == 0 {
+        elapsedTime = min(Self.roundDuration, elapsedTime + delta)
+        if elapsedTime >= Self.roundDuration {
             finishRound()
         }
     }
 
     private func beginRound(resetScore: Bool) {
         timerTask?.cancel()
-        remainingTime = Self.roundDuration
+        elapsedTime = 0
         if resetScore {
             score = 0
         }
+        hasSavedCurrentRound = false
         isFinished = false
         isPlaying = true
         startTimer()
+    }
+
+    /// 게이지를 가득 채운 라운드에서만 저장 UseCase를 탄다. 시간은 멈춘 경과 시간이다.
+    private func saveIfGaugeFilled() {
+        guard !hasSavedCurrentRound else { return }
+        hasSavedCurrentRound = true
+
+        let score = score
+        let elapsedTime = elapsedTime
+        Task { [weak self] in
+            do {
+                try await self?.saveClickerGameRecordUseCase.execute(
+                    score: score,
+                    elapsedTime: elapsedTime
+                )
+            } catch {
+                self?.hasSavedCurrentRound = false
+                Log.error("클리커 기록 저장 실패: \(error)")
+            }
+        }
     }
 
     private func finishRound() {

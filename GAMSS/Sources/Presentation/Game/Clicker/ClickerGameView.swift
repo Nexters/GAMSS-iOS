@@ -23,7 +23,11 @@ struct ClickerGameView: View {
                 .padding(.horizontal, Spacing.spacing600)
                 .padding(.top, 30)
 
-            Spacer(minLength: 0)
+            GeometryReader { geo in
+                let boardSize = min(geo.size.width - Spacing.spacing800, geo.size.height, 268)
+                ClickerCharacterBoardView(fillProgress: viewModel.fillProgress, boardSize: boardSize)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
 
             keysRow
                 .padding(.bottom, 42)
