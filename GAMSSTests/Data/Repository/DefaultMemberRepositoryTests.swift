@@ -73,13 +73,13 @@ final class DefaultMemberRepositoryTests: XCTestCase {
     func test_fetchTokenUsage_decodesResponseAndMapsToDomain() async throws {
         let network = MockNetworkRequesting()
         network.stubbedData = Data("""
-        {"success":true,"data":{"usedTokens":12000,"dailyLimit":100000,"exceeded":false},"error":null}
+        {"success":true,"data":{"usedTokens":12000,"dailyLimit":100000,"exceeded":false,"paidBalance":300000},"error":null}
         """.utf8)
         let repository = DefaultMemberRepository(networkManager: network, tokenStorage: .shared)
 
         let usage = try await repository.fetchTokenUsage()
 
-        XCTAssertEqual(usage, TokenUsage(usedTokens: 12000, dailyLimit: 100000, exceeded: false))
+        XCTAssertEqual(usage, TokenUsage(usedTokens: 12000, dailyLimit: 100000, exceeded: false, paidBalance: 300_000))
         XCTAssertEqual(network.lastEndpoint?.path, "/api/members/me/token-usage")
         XCTAssertEqual(network.lastEndpoint?.method, .get)
     }

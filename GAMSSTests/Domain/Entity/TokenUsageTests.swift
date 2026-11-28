@@ -32,4 +32,22 @@ final class TokenUsageTests: XCTestCase {
 
         XCTAssertEqual(usage.percent, 0)
     }
+
+    func test_percent_dailyLimitNil_returnsZeroWithoutCrashing() {
+        let usage = TokenUsage(usedTokens: 12000, dailyLimit: nil, exceeded: false)
+
+        XCTAssertEqual(usage.percent, 0)
+    }
+
+    func test_paidBalance_defaultsToZeroWhenNotSpecified() {
+        let usage = TokenUsage(usedTokens: 0, dailyLimit: 100000, exceeded: false)
+
+        XCTAssertEqual(usage.paidBalance, 0)
+    }
+
+    func test_paidBalance_retainsProvidedValue() {
+        let usage = TokenUsage(usedTokens: 0, dailyLimit: 100000, exceeded: false, paidBalance: 300_000)
+
+        XCTAssertEqual(usage.paidBalance, 300_000)
+    }
 }
