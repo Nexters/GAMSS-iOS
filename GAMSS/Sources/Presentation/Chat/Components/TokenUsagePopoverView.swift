@@ -12,6 +12,7 @@ struct TokenUsagePopoverView: View {
     let isLoading: Bool
     let errorMessage: String?
     let onRetry: () -> Void
+    let onPurchase: () -> Void
 
     var body: some View {
         Group {
@@ -75,9 +76,19 @@ struct TokenUsagePopoverView: View {
 
             progressBar(percent: usage.percent)
 
-            Text("오전 5:00에 초기화됩니다")
-                .typography(.caption3)
-                .foregroundStyle(Color.colorGray600)
+            HStack {
+                Text("오전 5:00에 초기화됩니다")
+                    .typography(.caption3)
+                    .foregroundStyle(Color.colorGray600)
+
+                Spacer()
+
+                Button(action: onPurchase) {
+                    Text("구매하기")
+                        .typography(.body5Medium)
+                        .foregroundStyle(Color.colorGray900)
+                }
+            }
         }
     }
 
@@ -109,7 +120,8 @@ struct TokenUsagePopoverView: View {
         tokenUsage: TokenUsage(usedTokens: 60000, dailyLimit: 100000, exceeded: false),
         isLoading: false,
         errorMessage: nil,
-        onRetry: {}
+        onRetry: {},
+        onPurchase: {}
     )
 }
 
@@ -118,7 +130,8 @@ struct TokenUsagePopoverView: View {
         tokenUsage: nil,
         isLoading: true,
         errorMessage: nil,
-        onRetry: {}
+        onRetry: {},
+        onPurchase: {}
     )
 }
 
@@ -127,6 +140,7 @@ struct TokenUsagePopoverView: View {
         tokenUsage: nil,
         isLoading: false,
         errorMessage: "토큰 사용량을 불러오지 못했어요",
-        onRetry: {}
+        onRetry: {},
+        onPurchase: {}
     )
 }

@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct MainTabView: View {
-    @State private var selectedTab: MainTab = .home
+    @StateObject private var tabSelection = TabSelectionCoordinator()
 
     init() {
         let appearance = UITabBarAppearance()
@@ -33,7 +33,7 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: $tabSelection.selectedTab) {
             tabNavigationStack {
                 let purchaseRepository = DefaultPurchaseRepository(networkManager: NetworkManager.shared)
                 TokenPurchaseView(
@@ -92,6 +92,7 @@ struct MainTabView: View {
             .tabItem { tabLabel(for: .chat) }
             .tag(MainTab.chat)
         }
+        .environmentObject(tabSelection)
     }
 
     /// 탭별 NavigationStack. 네비게이션 바 숨김은 NavigationBarHider에서 처리한다.

@@ -1264,6 +1264,87 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(memberRepository.fetchTokenUsageCallCount, 2, "새 메시지가 있었으면 캐시를 쓰지 않고 다시 API를 불러야 함")
     }
 
+    func test_loadTokenUsage_onExceeded_setsExhaustedAlert() async {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 100000, dailyLimit: 100000, exceeded: true))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+
+        await viewModel.loadTokenUsage()
+
+        XCTAssertEqual(viewModel.tokenUsageSnackbarAlert, .exhausted)
+    }
+
+    func test_loadTokenUsage_whenUsageAtLowThreshold_setsLowAlert() async {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 90000, dailyLimit: 100000, exceeded: false))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+
+        await viewModel.loadTokenUsage()
+
+        XCTAssertEqual(viewModel.tokenUsageSnackbarAlert, .low)
+    }
+
+    func test_loadTokenUsage_lowAlert_autoDismissesAfterDelay() async throws {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 90000, dailyLimit: 100000, exceeded: false))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+
+        await viewModel.loadTokenUsage()
+        XCTAssertEqual(viewModel.tokenUsageSnackbarAlert, .low)
+
+        try await Task.sleep(nanoseconds: 2_800_000_000)
+
+        XCTAssertNil(viewModel.tokenUsageSnackbarAlert, "LOW는 EXHAUSTED와 달리 2.5초 후 자동으로 사라져야 함")
+    }
+
+    func test_loadTokenUsage_exhaustedAlert_doesNotAutoDismiss() async throws {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 100000, dailyLimit: 100000, exceeded: true))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+
+        await viewModel.loadTokenUsage()
+
+        try await Task.sleep(nanoseconds: 2_800_000_000)
+
+        XCTAssertEqual(viewModel.tokenUsageSnackbarAlert, .exhausted, "EXHAUSTED는 자동으로 사라지면 안 됨")
+    }
+
+    func test_loadTokenUsage_whenUsageBelowLowThreshold_clearsAlert() async {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 50000, dailyLimit: 100000, exceeded: false))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+
+        await viewModel.loadTokenUsage()
+
+        XCTAssertNil(viewModel.tokenUsageSnackbarAlert)
+    }
+
+    func test_loadTokenUsage_noLongerExceeded_clearsAlert() async {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 100000, dailyLimit: 100000, exceeded: true))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+        await viewModel.loadTokenUsage()
+
+        let sentMessage = Message(id: 1, conversationId: 10, sender: .user, content: "안녕", repliesToMessageId: nil, createdAt: Date(timeIntervalSince1970: 0))
+        viewModel.seed(with: SentMessage(message: sentMessage, commentStatus: .done, comments: []))
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 12000, dailyLimit: 100000, exceeded: false))
+        await viewModel.loadTokenUsage()
+
+        XCTAssertNil(viewModel.tokenUsageSnackbarAlert)
+    }
+
+    func test_send_commentStatusLimitExceeded_setsExhaustedAlertImmediately() async {
+        let repository = MockConversationRepository()
+        let sentMessage = Message(id: 1, conversationId: 10, sender: .user, content: "안녕", repliesToMessageId: nil, createdAt: Date(timeIntervalSince1970: 0))
+        repository.stubbedSendResult = .success(SentMessage(message: sentMessage, commentStatus: .limitExceeded, comments: []))
+        let viewModel = makeViewModel(repository: repository)
+        viewModel.input = "안녕"
+
+        await viewModel.send()
+
+        XCTAssertEqual(viewModel.tokenUsageSnackbarAlert, .exhausted)
+    }
+
     func test_loadTokenUsage_calledAgainWithoutNewMessage_skipsRefetchAndKeepsCachedValue() async {
         let memberRepository = MockMemberRepository()
         memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 12000, dailyLimit: 100000, exceeded: false))
