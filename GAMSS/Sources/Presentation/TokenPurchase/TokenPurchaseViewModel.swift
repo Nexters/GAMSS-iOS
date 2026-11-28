@@ -11,30 +11,25 @@ import Foundation
 @MainActor
 final class TokenPurchaseViewModel: ObservableObject {
     @Published private(set) var products: [PurchasableProduct] = []
-    @Published private(set) var balance = 0
     @Published private(set) var isSubmitting = false
     @Published private(set) var purchasingProductId: String?
     @Published private(set) var toastMessage: String?
 
     private let fetchPurchasableProductsUseCase: FetchPurchasableProductsUseCase
     private let purchaseTokenUseCase: PurchaseTokenUseCase
-    private let fetchTokenBalanceUseCase: FetchTokenBalanceUseCase
     private var toastDismissTask: Task<Void, Never>?
 
     init(
         fetchPurchasableProductsUseCase: FetchPurchasableProductsUseCase,
-        purchaseTokenUseCase: PurchaseTokenUseCase,
-        fetchTokenBalanceUseCase: FetchTokenBalanceUseCase
+        purchaseTokenUseCase: PurchaseTokenUseCase
     ) {
         self.fetchPurchasableProductsUseCase = fetchPurchasableProductsUseCase
         self.purchaseTokenUseCase = purchaseTokenUseCase
-        self.fetchTokenBalanceUseCase = fetchTokenBalanceUseCase
     }
 
     func loadProducts() async {
         do {
             products = try await fetchPurchasableProductsUseCase.execute()
-            balance = try await fetchTokenBalanceUseCase.execute().balance
         } catch {
             showToast("상품 목록을 불러오지 못했어요")
         }
@@ -52,8 +47,8 @@ final class TokenPurchaseViewModel: ObservableObject {
         do {
             let result = try await purchaseTokenUseCase.execute(productId: productId)
             switch result {
-            case let .success(_, newBalance):
-                balance = newBalance
+            case .success:
+                break
             case .userCancelled:
                 break
             case .pending:

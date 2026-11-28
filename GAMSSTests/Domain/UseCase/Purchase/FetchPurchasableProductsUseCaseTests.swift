@@ -11,10 +11,8 @@ import XCTest
 private final class MockPurchaseRepository: PurchaseRepository {
     var stubbedProductsResult: Result<[PurchasableProduct], Error> = .failure(SummaryError.inferenceFailed())
     var stubbedPurchaseResult: Result<PurchaseResult, Error> = .failure(SummaryError.inferenceFailed())
-    var stubbedBalanceResult: Result<PurchasedTokenBalance, Error> = .failure(SummaryError.inferenceFailed())
     private(set) var fetchProductsCallCount = 0
     private(set) var lastPurchaseProductId: String?
-    private(set) var fetchTokenBalanceCallCount = 0
 
     func fetchProducts() async throws -> [PurchasableProduct] {
         fetchProductsCallCount += 1
@@ -24,11 +22,6 @@ private final class MockPurchaseRepository: PurchaseRepository {
     func purchase(productId: String) async throws -> PurchaseResult {
         lastPurchaseProductId = productId
         return try stubbedPurchaseResult.get()
-    }
-
-    func fetchTokenBalance() async throws -> PurchasedTokenBalance {
-        fetchTokenBalanceCallCount += 1
-        return try stubbedBalanceResult.get()
     }
 }
 

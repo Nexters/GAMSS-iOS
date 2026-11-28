@@ -26,19 +26,6 @@ private final class MockNetworkRequesting: NetworkRequesting {
 }
 
 final class DefaultPurchaseRepositoryTests: XCTestCase {
-    func test_fetchTokenBalance_returnsBalanceFromStorage() async throws {
-        let network = MockNetworkRequesting()
-        let userDefaults = UserDefaults(suiteName: #file)!
-        userDefaults.removePersistentDomain(forName: #file)
-        let storage = PurchasedTokenBalanceStorage(userDefaults: userDefaults)
-        storage.setBalance(300_000)
-        let repository = DefaultPurchaseRepository(networkManager: network, balanceStorage: storage)
-
-        let balance = try await repository.fetchTokenBalance()
-
-        XCTAssertEqual(balance, PurchasedTokenBalance(balance: 300_000))
-    }
-
     func test_purchaseResult_forPurchaseInvalid_failsAndFinishes() {
         let error = NetworkError.httpError(statusCode: 400, code: "PURCHASE_INVALID")
 

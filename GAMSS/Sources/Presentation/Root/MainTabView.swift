@@ -43,9 +43,6 @@ struct MainTabView: View {
                         ),
                         purchaseTokenUseCase: PurchaseTokenUseCase(
                             purchaseRepository: purchaseRepository
-                        ),
-                        fetchTokenBalanceUseCase: FetchTokenBalanceUseCase(
-                            purchaseRepository: purchaseRepository
                         )
                     )
                 )

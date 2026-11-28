@@ -10,13 +10,11 @@ import StoreKit
 
 actor DefaultPurchaseRepository: PurchaseRepository {
     private let networkManager: NetworkRequesting
-    private let balanceStorage: PurchasedTokenBalanceStorage
     private var transactionListenerTask: Task<Void, Never>?
     private var unfinishedTransactionsTask: Task<Void, Never>?
 
-    init(networkManager: NetworkRequesting, balanceStorage: PurchasedTokenBalanceStorage = PurchasedTokenBalanceStorage()) {
+    init(networkManager: NetworkRequesting) {
         self.networkManager = networkManager
-        self.balanceStorage = balanceStorage
         self.transactionListenerTask = Task { [weak self] in
             for await result in Transaction.updates {
                 await self?.handleUpdatedTransaction(result)
@@ -76,10 +74,6 @@ actor DefaultPurchaseRepository: PurchaseRepository {
         }
     }
 
-    func fetchTokenBalance() async throws -> PurchasedTokenBalance {
-        PurchasedTokenBalance(balance: balanceStorage.currentBalance)
-    }
-
     private func fetchProductCatalog() async throws -> [PaymentProductResponseDTO] {
         let response = try await networkManager.request(
             PaymentEndpoint.fetchProducts,
@@ -115,7 +109,6 @@ actor DefaultPurchaseRepository: PurchaseRepository {
                 PaymentEndpoint.verifyPurchase(ApplePaymentRequestDTO(signedTransaction: verificationResult.jwsRepresentation)),
                 responseType: APIResponse<ApplePaymentResponseDTO>.self
             )
-            balanceStorage.setBalance(response.data.paidBalance)
             await transaction.finish()
             return .success(creditedTokens: response.data.grantedTokens, newBalance: response.data.paidBalance)
         } catch {

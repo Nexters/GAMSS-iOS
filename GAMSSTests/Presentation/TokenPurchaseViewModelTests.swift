@@ -11,7 +11,6 @@ import XCTest
 private final class MockPurchaseRepository: PurchaseRepository {
     var stubbedProductsResult: Result<[PurchasableProduct], Error> = .success([])
     var stubbedPurchaseResult: Result<PurchaseResult, Error> = .success(.userCancelled)
-    var stubbedBalanceResult: Result<PurchasedTokenBalance, Error> = .success(PurchasedTokenBalance(balance: 0))
     private(set) var lastPurchaseProductId: String?
     var pauseUntilResumed = false
     private var resumeContinuation: CheckedContinuation<Void, Never>?
@@ -28,10 +27,6 @@ private final class MockPurchaseRepository: PurchaseRepository {
         return try stubbedPurchaseResult.get()
     }
 
-    func fetchTokenBalance() async throws -> PurchasedTokenBalance {
-        try stubbedBalanceResult.get()
-    }
-
     func resumePurchase() {
         resumeContinuation?.resume()
     }
@@ -41,34 +36,30 @@ private final class MockPurchaseRepository: PurchaseRepository {
 private func makeViewModel(repository: MockPurchaseRepository = MockPurchaseRepository()) -> TokenPurchaseViewModel {
     TokenPurchaseViewModel(
         fetchPurchasableProductsUseCase: FetchPurchasableProductsUseCase(purchaseRepository: repository),
-        purchaseTokenUseCase: PurchaseTokenUseCase(purchaseRepository: repository),
-        fetchTokenBalanceUseCase: FetchTokenBalanceUseCase(purchaseRepository: repository)
+        purchaseTokenUseCase: PurchaseTokenUseCase(purchaseRepository: repository)
     )
 }
 
 @MainActor
 final class TokenPurchaseViewModelTests: XCTestCase {
-    func test_loadProducts_populatesProductsAndBalance() async {
+    func test_loadProducts_populatesProducts() async {
         let repository = MockPurchaseRepository()
         let products = [PurchasableProduct(id: "token_300000", tokenAmount: 300_000, displayPrice: "₩990")]
         repository.stubbedProductsResult = .success(products)
-        repository.stubbedBalanceResult = .success(PurchasedTokenBalance(balance: 200_000))
         let viewModel = makeViewModel(repository: repository)
 
         await viewModel.loadProducts()
 
         XCTAssertEqual(viewModel.products, products)
-        XCTAssertEqual(viewModel.balance, 200_000)
     }
 
-    func test_purchase_onSuccess_updatesBalanceAndClearsToast() async {
+    func test_purchase_onSuccess_clearsToast() async {
         let repository = MockPurchaseRepository()
         repository.stubbedPurchaseResult = .success(.success(creditedTokens: 300_000, newBalance: 300_000))
         let viewModel = makeViewModel(repository: repository)
 
         await viewModel.purchase(productId: "token_300000")
 
-        XCTAssertEqual(viewModel.balance, 300_000)
         XCTAssertNil(viewModel.toastMessage)
         XCTAssertFalse(viewModel.isSubmitting)
         XCTAssertEqual(repository.lastPurchaseProductId, "token_300000")
