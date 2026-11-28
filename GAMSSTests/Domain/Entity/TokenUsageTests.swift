@@ -50,4 +50,28 @@ final class TokenUsageTests: XCTestCase {
 
         XCTAssertEqual(usage.paidBalance, 300_000)
     }
+
+    func test_percent_whenPaidBalanceRemains_doesNotShowFullAtDailyLimit() {
+        let usage = TokenUsage(usedTokens: 100000, dailyLimit: 100000, exceeded: false, paidBalance: 500_000)
+
+        XCTAssertEqual(usage.percent, 16, "무료 한도를 다 썼어도 유료 잔액이 남아있으면 100%로 보이면 안 됨")
+    }
+
+    func test_percent_whenPaidTokensAlreadyPartiallyUsed_computesAgainstReconstructedTotalCapacity() {
+        let usage = TokenUsage(usedTokens: 150000, dailyLimit: 100000, exceeded: false, paidBalance: 450_000)
+
+        XCTAssertEqual(usage.percent, 25, "오늘 유료 지갑에서 빠져나간 몫을 되돌려 더한 총 가용량 기준으로 계산해야 함")
+    }
+
+    func test_percent_whenPaidBalanceFullyExhausted_returnsOneHundred() {
+        let usage = TokenUsage(usedTokens: 600000, dailyLimit: 100000, exceeded: true, paidBalance: 0)
+
+        XCTAssertEqual(usage.percent, 100)
+    }
+
+    func test_percent_negativePaidBalanceFromRefund_doesNotInflatePercent() {
+        let usage = TokenUsage(usedTokens: 50000, dailyLimit: 100000, exceeded: false, paidBalance: -50000)
+
+        XCTAssertEqual(usage.percent, 50, "환불로 음수가 된 유료 잔액이 분모를 줄여 퍼센트를 부풀리면 안 됨")
+    }
 }
