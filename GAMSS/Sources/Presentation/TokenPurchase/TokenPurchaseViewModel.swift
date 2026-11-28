@@ -48,7 +48,7 @@ final class TokenPurchaseViewModel: ObservableObject {
             let result = try await purchaseTokenUseCase.execute(productId: productId)
             switch result {
             case .success:
-                break
+                TokenBalanceCenter.shared.didChange.send()
             case .userCancelled:
                 break
             case .pending:

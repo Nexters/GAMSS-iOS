@@ -65,6 +65,7 @@ final class ChatViewModel: ObservableObject {
     private(set) var pendingSummaryUpdateTask: Task<Void, Never>?
     /// 테스트에서 백그라운드 제목 저장이 끝나는 시점을 결정적으로 기다리기 위한 핸들.
     private(set) var pendingTitleUpdateTask: Task<Void, Never>?
+    private var cancellables = Set<AnyCancellable>()
 
     init(
         sendMessageUseCase: SendMessageUseCase,
@@ -92,6 +93,14 @@ final class ChatViewModel: ObservableObject {
         self.pendingFirstMessage = pendingFirstMessage
         self.conversationDate = initialDate
         self.analyticsTracker = analyticsTracker
+        TokenBalanceCenter.shared.didChange
+            .sink { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.isTokenUsageStale = true
+                    await self?.loadTokenUsage()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     /// 화면 진입 시 한 번 호출한다. 기존 대화면 히스토리를 불러오고, 홈에서 아직 안 보낸 첫

@@ -1360,6 +1360,26 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.tokenUsage?.usedTokens, 12000, "마지막으로 받아온 값을 그대로 보여줘야 함")
         XCTAssertFalse(viewModel.isTokenExceeded, "캐시된 값 기준 상태를 그대로 유지해야 함")
     }
+
+    func test_tokenBalanceDidChangeNotification_refetchesEvenWithoutNewMessage() async {
+        let memberRepository = MockMemberRepository()
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 100000, dailyLimit: 100000, exceeded: true))
+        let viewModel = makeViewModel(memberRepository: memberRepository)
+
+        await viewModel.loadTokenUsage()
+        XCTAssertTrue(viewModel.isTokenExceeded)
+
+        memberRepository.stubbedTokenUsageResult = .success(TokenUsage(usedTokens: 12000, dailyLimit: 100000, exceeded: false))
+        TokenBalanceCenter.shared.didChange.send()
+
+        for _ in 0..<200 {
+            if !viewModel.isTokenExceeded { break }
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+
+        XCTAssertFalse(viewModel.isTokenExceeded, "탭 전환 등으로 화면이 떠 있는 채 구매가 끝나도 토큰 사용량을 다시 조회해야 함")
+        XCTAssertEqual(memberRepository.fetchTokenUsageCallCount, 2)
+    }
 }
 
 private final class StubEmptyRiskLexiconRepository: RiskLexiconRepository {
