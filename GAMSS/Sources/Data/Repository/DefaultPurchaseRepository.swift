@@ -132,6 +132,18 @@ actor DefaultPurchaseRepository: PurchaseRepository {
             return (.failed(reason: "구매할 수 없는 거래예요"), true)
         case "PURCHASE_CANCELLED":
             return (.failed(reason: "취소되었거나 환불된 거래예요"), true)
+        case "INVALID_INPUT":
+            return (.failed(reason: "구매 정보를 확인할 수 없어요. 잠시 후 다시 시도해주세요"), false)
+        case "UNAUTHORIZED", "EXPIRED_TOKEN":
+            return (.failed(reason: "로그인이 만료됐어요. 다시 로그인해주세요"), false)
+        case "WITHDRAWN_MEMBER":
+            return (.failed(reason: "탈퇴한 계정으로는 구매할 수 없어요"), false)
+        case "PURCHASE_ACCESS_DENIED":
+            return (.failed(reason: "구매한 계정과 다른 계정으로 로그인되어 있어요. 구매한 계정으로 로그인하면 지급될 수 있어요"), false)
+        case "PAYMENT_PRODUCT_UNAVAILABLE":
+            return (.failed(reason: "현재 판매 중인 상품이 아니에요"), false)
+        case "PAYMENT_STORE_UNAVAILABLE":
+            return (.failed(reason: "일시적으로 결제를 확인할 수 없어요. 잠시 후 다시 시도해주세요"), false)
         default:
             return (.failed(reason: "구매 처리 중 오류가 발생했어요. 잠시 후 다시 시도해주세요"), false)
         }
