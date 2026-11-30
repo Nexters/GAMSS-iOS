@@ -49,6 +49,7 @@ private struct ClickerKeyButtonStyle: ButtonStyle {
             .onChange(of: configuration.isPressed) { _, isPressed in
                 guard isPressed else { return }
                 ClickerHaptic.play()
+                AudioPlayer.shared.play()
             }
     }
 }
