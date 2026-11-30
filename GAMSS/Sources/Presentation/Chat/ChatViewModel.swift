@@ -29,6 +29,7 @@ final class ChatViewModel: ObservableObject {
     @Published var isTokenUsagePopoverPresented = false
     @Published var riskDetection: RiskDetection?
     @Published private(set) var isTokenExceeded = false
+    @Published private(set) var tokenUsageSnackbarAlert: TokenUsageAlert?
     @Published private(set) var isNetworkUnreachable = false
     /// 답장 하나가 막 노출된 직후, 다음 캐릭터의 입력중 표시가 뜨기 전까지의 짧은 정적 구간.
     /// 이 동안은 `nextReplyCharacter`가 nil을 돌려줘 인디케이터가 잠깐 사라진다.
@@ -50,6 +51,9 @@ final class ChatViewModel: ObservableObject {
     private(set) var revealTask: Task<Void, Never>?
     @Published private var isSendQueued = false
     private var isTokenUsageStale = true
+    private static let lowTokenUsageThresholdPercent = 90
+    private static let lowTokenUsageSnackbarDismissDelay: Double = 2.5
+    private var tokenUsageSnackbarDismissTask: Task<Void, Never>?
     /// 네트워크 끊김 화면의 "재시도"에서 대화 기록을 처음부터 다시 불러와야 하는지. 이미 로드된
     /// 대화 중간에 메시지 전송만 실패한 경우엔 다시 불러오면 summaryStore 진행 상태가 초기화되므로
     /// true로 두지 않는다.
@@ -61,6 +65,7 @@ final class ChatViewModel: ObservableObject {
     private(set) var pendingSummaryUpdateTask: Task<Void, Never>?
     /// 테스트에서 백그라운드 제목 저장이 끝나는 시점을 결정적으로 기다리기 위한 핸들.
     private(set) var pendingTitleUpdateTask: Task<Void, Never>?
+    private var cancellables = Set<AnyCancellable>()
 
     init(
         sendMessageUseCase: SendMessageUseCase,
@@ -88,6 +93,14 @@ final class ChatViewModel: ObservableObject {
         self.pendingFirstMessage = pendingFirstMessage
         self.conversationDate = initialDate
         self.analyticsTracker = analyticsTracker
+        TokenBalanceCenter.shared.didChange
+            .sink { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.isTokenUsageStale = true
+                    await self?.loadTokenUsage()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     /// 화면 진입 시 한 번 호출한다. 기존 대화면 히스토리를 불러오고, 홈에서 아직 안 보낸 첫
@@ -216,6 +229,16 @@ final class ChatViewModel: ObservableObject {
             let usage = try await getTokenUsageUseCase.execute()
             tokenUsage = usage
             isTokenExceeded = usage.exceeded
+            if usage.exceeded {
+                tokenUsageSnackbarDismissTask?.cancel()
+                tokenUsageSnackbarAlert = .exhausted
+            } else if usage.percent >= Self.lowTokenUsageThresholdPercent {
+                tokenUsageSnackbarAlert = .low
+                scheduleLowTokenUsageSnackbarDismiss()
+            } else {
+                tokenUsageSnackbarDismissTask?.cancel()
+                tokenUsageSnackbarAlert = nil
+            }
             isTokenUsageStale = false
             isNetworkUnreachable = false
         } catch NetworkError.noConnection {
@@ -223,6 +246,16 @@ final class ChatViewModel: ObservableObject {
             isTokenUsagePopoverPresented = false
         } catch {
             tokenUsageErrorMessage = "토큰 사용량을 불러오지 못했어요"
+        }
+    }
+
+    /// LOW 알림은 EXHAUSTED와 달리 구매로 이어지는 CTA가 없어 일정 시간 뒤 자동으로 사라진다.
+    private func scheduleLowTokenUsageSnackbarDismiss() {
+        tokenUsageSnackbarDismissTask?.cancel()
+        tokenUsageSnackbarDismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.lowTokenUsageSnackbarDismissDelay * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.tokenUsageSnackbarAlert = nil
         }
     }
 
@@ -314,6 +347,8 @@ final class ChatViewModel: ObservableObject {
         }
         if sent.commentStatus == .limitExceeded {
             isTokenExceeded = true
+            tokenUsageSnackbarDismissTask?.cancel()
+            tokenUsageSnackbarAlert = .exhausted
         }
 
         if isNewConversation {

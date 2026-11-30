@@ -8,5 +8,4 @@
 protocol PurchaseRepository {
     func fetchProducts() async throws -> [PurchasableProduct]
     func purchase(productId: String) async throws -> PurchaseResult
-    func fetchTokenBalance() async throws -> PurchasedTokenBalance
 }

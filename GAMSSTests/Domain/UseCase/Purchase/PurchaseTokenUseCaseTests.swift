@@ -13,7 +13,6 @@ private final class MockPurchaseRepository: PurchaseRepository {
     private(set) var lastPurchaseProductId: String?
 
     func fetchProducts() async throws -> [PurchasableProduct] { fatalError("not used in this test") }
-    func fetchTokenBalance() async throws -> PurchasedTokenBalance { fatalError("not used in this test") }
 
     func purchase(productId: String) async throws -> PurchaseResult {
         lastPurchaseProductId = productId

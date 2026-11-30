@@ -26,19 +26,6 @@ private final class MockNetworkRequesting: NetworkRequesting {
 }
 
 final class DefaultPurchaseRepositoryTests: XCTestCase {
-    func test_fetchTokenBalance_returnsBalanceFromStorage() async throws {
-        let network = MockNetworkRequesting()
-        let userDefaults = UserDefaults(suiteName: #file)!
-        userDefaults.removePersistentDomain(forName: #file)
-        let storage = PurchasedTokenBalanceStorage(userDefaults: userDefaults)
-        storage.setBalance(300_000)
-        let repository = DefaultPurchaseRepository(networkManager: network, balanceStorage: storage)
-
-        let balance = try await repository.fetchTokenBalance()
-
-        XCTAssertEqual(balance, PurchasedTokenBalance(balance: 300_000))
-    }
-
     func test_purchaseResult_forPurchaseInvalid_failsAndFinishes() {
         let error = NetworkError.httpError(statusCode: 400, code: "PURCHASE_INVALID")
 
@@ -63,7 +50,7 @@ final class DefaultPurchaseRepositoryTests: XCTestCase {
         let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
 
         XCTAssertFalse(shouldFinish)
-        guard case .failed = result else { return XCTFail("expected .failed, got \(result)") }
+        XCTAssertEqual(result, .failed(reason: "현재 판매 중인 상품이 아니에요"))
     }
 
     func test_purchaseResult_forStoreUnavailable_failsWithoutFinishing() {
@@ -72,7 +59,52 @@ final class DefaultPurchaseRepositoryTests: XCTestCase {
         let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
 
         XCTAssertFalse(shouldFinish)
-        guard case .failed = result else { return XCTFail("expected .failed, got \(result)") }
+        XCTAssertEqual(result, .failed(reason: "일시적으로 결제를 확인할 수 없어요. 잠시 후 다시 시도해주세요"))
+    }
+
+    func test_purchaseResult_forInvalidInput_failsWithoutFinishing() {
+        let error = NetworkError.httpError(statusCode: 400, code: "INVALID_INPUT")
+
+        let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
+
+        XCTAssertFalse(shouldFinish)
+        XCTAssertEqual(result, .failed(reason: "구매 정보를 확인할 수 없어요. 잠시 후 다시 시도해주세요"))
+    }
+
+    func test_purchaseResult_forUnauthorized_failsWithoutFinishing() {
+        let error = NetworkError.httpError(statusCode: 401, code: "UNAUTHORIZED")
+
+        let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
+
+        XCTAssertFalse(shouldFinish)
+        XCTAssertEqual(result, .failed(reason: "로그인이 만료됐어요. 다시 로그인해주세요"))
+    }
+
+    func test_purchaseResult_forExpiredToken_failsWithoutFinishing() {
+        let error = NetworkError.httpError(statusCode: 401, code: "EXPIRED_TOKEN")
+
+        let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
+
+        XCTAssertFalse(shouldFinish)
+        XCTAssertEqual(result, .failed(reason: "로그인이 만료됐어요. 다시 로그인해주세요"))
+    }
+
+    func test_purchaseResult_forWithdrawnMember_failsWithoutFinishing() {
+        let error = NetworkError.httpError(statusCode: 403, code: "WITHDRAWN_MEMBER")
+
+        let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
+
+        XCTAssertFalse(shouldFinish)
+        XCTAssertEqual(result, .failed(reason: "탈퇴한 계정으로는 구매할 수 없어요"))
+    }
+
+    func test_purchaseResult_forPurchaseAccessDenied_failsWithoutFinishing() {
+        let error = NetworkError.httpError(statusCode: 403, code: "PURCHASE_ACCESS_DENIED")
+
+        let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
+
+        XCTAssertFalse(shouldFinish)
+        XCTAssertEqual(result, .failed(reason: "구매한 계정과 다른 계정으로 로그인되어 있어요. 구매한 계정으로 로그인하면 지급될 수 있어요"))
     }
 
     func test_purchaseResult_forNonHTTPError_failsWithoutFinishing() {
@@ -81,6 +113,15 @@ final class DefaultPurchaseRepositoryTests: XCTestCase {
         let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
 
         XCTAssertFalse(shouldFinish)
-        guard case .failed = result else { return XCTFail("expected .failed, got \(result)") }
+        XCTAssertEqual(result, .failed(reason: "구매 처리 중 오류가 발생했어요. 잠시 후 다시 시도해주세요"))
+    }
+
+    func test_purchaseResult_forUnknownCode_failsWithoutFinishingUsingGenericMessage() {
+        let error = NetworkError.httpError(statusCode: 500, code: "SOMETHING_NEW")
+
+        let (result, shouldFinish) = DefaultPurchaseRepository.purchaseResult(for: error)
+
+        XCTAssertFalse(shouldFinish)
+        XCTAssertEqual(result, .failed(reason: "구매 처리 중 오류가 발생했어요. 잠시 후 다시 시도해주세요"))
     }
 }

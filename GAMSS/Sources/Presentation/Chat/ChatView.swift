@@ -11,7 +11,10 @@ struct ChatView: View {
     @StateObject private var viewModel: ChatViewModel
     @FocusState private var isInputFocused: Bool
     @SwiftUI.Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var tabSelection: TabSelectionCoordinator
     @State private var keyboardHeight: CGFloat = 0
+    @State private var composerHeight: CGFloat = 72
+    @State private var displayedTokenUsageAlert: TokenUsageAlert?
     @State private var isMessageListPositioned = false
     private static var hasPositionedOnce = false
 
@@ -21,6 +24,7 @@ struct ChatView: View {
 
     init(viewModel: ChatViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
+        _displayedTokenUsageAlert = State(initialValue: viewModel.tokenUsageSnackbarAlert)
     }
 
     /// ScrollView 콘텐츠(LazyVStack)에 적용하는 좌우 패딩. `maxBubbleWidth` 계산에 쓰는
@@ -31,6 +35,13 @@ struct ChatView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             chatContent
+
+            if let alert = displayedTokenUsageAlert {
+                TokenUsageSnackbarView(alert: alert, onPurchase: navigateToShop)
+                    .transition(.opacity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, composerHeight + Spacing.spacing100)
+            }
 
             ModalContainerView(isPresented: $viewModel.isEndConfirmationPresented) {
                 ModalContentView(
@@ -60,7 +71,8 @@ struct ChatView: View {
                     tokenUsage: viewModel.tokenUsage,
                     isLoading: viewModel.isLoadingTokenUsage,
                     errorMessage: viewModel.tokenUsageErrorMessage,
-                    onRetry: { Task { await viewModel.loadTokenUsage() } }
+                    onRetry: { Task { await viewModel.loadTokenUsage() } },
+                    onPurchase: navigateToShop
                 )
                 .task {
                     await viewModel.loadTokenUsage()
@@ -107,6 +119,17 @@ struct ChatView: View {
             }
         }
         .animation(.easeOut(duration: 0.12), value: viewModel.createdCard?.id)
+        .onChange(of: viewModel.tokenUsageSnackbarAlert) { _, newValue in
+            // 사라질 때는 애니메이션 없이 즉시 — 가려져 있던 새 말풍선이 서서히 드러나며
+            // 튀어 보이는 걸 막기 위해, 나타날 때만 자연스럽게 페이드인한다.
+            if newValue != nil {
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    displayedTokenUsageAlert = newValue
+                }
+            } else {
+                displayedTokenUsageAlert = nil
+            }
+        }
         .hidesTabBar()
         .onChange(of: viewModel.riskDetection) { _, newValue in
             if newValue != nil { isInputFocused = false }
@@ -226,7 +249,13 @@ struct ChatView: View {
                                     onTextChange: { viewModel.updateInput($0) },
                                     isFocused: $isInputFocused
                                 )
+                                .background(
+                                    GeometryReader { geometry in
+                                        Color.clear.preference(key: ComposerHeightPreferenceKey.self, value: geometry.size.height)
+                                    }
+                                )
                             }
+                            .onPreferenceChange(ComposerHeightPreferenceKey.self) { composerHeight = $0 }
                         }
                     }
                 }
@@ -286,6 +315,11 @@ struct ChatView: View {
         ConversationListDateHeaderFormatter.string(from: viewModel.conversationDate)
     }
 
+    private func navigateToShop() {
+        tabSelection.selectedTab = .shop
+        dismiss()
+    }
+
     @ViewBuilder
     private func bottomIndicator(proxy: ScrollViewProxy) -> some View {
         if let unseen = viewModel.unseenIncomingMessage {
@@ -340,5 +374,15 @@ struct ChatView: View {
                 Self.hasPositionedOnce = true
             }
         }
+    }
+}
+
+/// 토큰 사용량 스낵바를 입력창 높이에 맞춰 띄우기 위해 실측 높이를 읽어온다 — 답장 미리보기나
+/// 여러 줄 입력으로 입력창이 늘어나도 스낵바가 항상 그 바로 위에 붙어있도록 한다.
+private struct ComposerHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 72
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }

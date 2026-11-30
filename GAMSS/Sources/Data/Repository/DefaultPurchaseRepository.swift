@@ -10,13 +10,11 @@ import StoreKit
 
 actor DefaultPurchaseRepository: PurchaseRepository {
     private let networkManager: NetworkRequesting
-    private let balanceStorage: PurchasedTokenBalanceStorage
     private var transactionListenerTask: Task<Void, Never>?
     private var unfinishedTransactionsTask: Task<Void, Never>?
 
-    init(networkManager: NetworkRequesting, balanceStorage: PurchasedTokenBalanceStorage = PurchasedTokenBalanceStorage()) {
+    init(networkManager: NetworkRequesting) {
         self.networkManager = networkManager
-        self.balanceStorage = balanceStorage
         self.transactionListenerTask = Task { [weak self] in
             for await result in Transaction.updates {
                 await self?.handleUpdatedTransaction(result)
@@ -40,10 +38,12 @@ actor DefaultPurchaseRepository: PurchaseRepository {
         let tokenAmountById = Dictionary(uniqueKeysWithValues: catalog.map { ($0.productId, $0.tokenAmount) })
         let storeProducts = try await Product.products(for: catalog.map(\.productId))
 
-        return storeProducts.compactMap { storeProduct in
-            guard let tokenAmount = tokenAmountById[storeProduct.id] else { return nil }
-            return PurchasableProduct(id: storeProduct.id, tokenAmount: tokenAmount, displayPrice: storeProduct.displayPrice)
-        }
+        return storeProducts
+            .compactMap { storeProduct in
+                guard let tokenAmount = tokenAmountById[storeProduct.id] else { return nil }
+                return PurchasableProduct(id: storeProduct.id, tokenAmount: tokenAmount, displayPrice: storeProduct.displayPrice)
+            }
+            .sorted { $0.tokenAmount < $1.tokenAmount }
     }
 
     func purchase(productId: String) async throws -> PurchaseResult {
@@ -72,10 +72,6 @@ actor DefaultPurchaseRepository: PurchaseRepository {
         @unknown default:
             return .failed(reason: "알 수 없는 결제 상태입니다")
         }
-    }
-
-    func fetchTokenBalance() async throws -> PurchasedTokenBalance {
-        PurchasedTokenBalance(balance: balanceStorage.currentBalance)
     }
 
     private func fetchProductCatalog() async throws -> [PaymentProductResponseDTO] {
@@ -113,7 +109,6 @@ actor DefaultPurchaseRepository: PurchaseRepository {
                 PaymentEndpoint.verifyPurchase(ApplePaymentRequestDTO(signedTransaction: verificationResult.jwsRepresentation)),
                 responseType: APIResponse<ApplePaymentResponseDTO>.self
             )
-            balanceStorage.setBalance(response.data.paidBalance)
             await transaction.finish()
             return .success(creditedTokens: response.data.grantedTokens, newBalance: response.data.paidBalance)
         } catch {
@@ -137,6 +132,18 @@ actor DefaultPurchaseRepository: PurchaseRepository {
             return (.failed(reason: "구매할 수 없는 거래예요"), true)
         case "PURCHASE_CANCELLED":
             return (.failed(reason: "취소되었거나 환불된 거래예요"), true)
+        case "INVALID_INPUT":
+            return (.failed(reason: "구매 정보를 확인할 수 없어요. 잠시 후 다시 시도해주세요"), false)
+        case "UNAUTHORIZED", "EXPIRED_TOKEN":
+            return (.failed(reason: "로그인이 만료됐어요. 다시 로그인해주세요"), false)
+        case "WITHDRAWN_MEMBER":
+            return (.failed(reason: "탈퇴한 계정으로는 구매할 수 없어요"), false)
+        case "PURCHASE_ACCESS_DENIED":
+            return (.failed(reason: "구매한 계정과 다른 계정으로 로그인되어 있어요. 구매한 계정으로 로그인하면 지급될 수 있어요"), false)
+        case "PAYMENT_PRODUCT_UNAVAILABLE":
+            return (.failed(reason: "현재 판매 중인 상품이 아니에요"), false)
+        case "PAYMENT_STORE_UNAVAILABLE":
+            return (.failed(reason: "일시적으로 결제를 확인할 수 없어요. 잠시 후 다시 시도해주세요"), false)
         default:
             return (.failed(reason: "구매 처리 중 오류가 발생했어요. 잠시 후 다시 시도해주세요"), false)
         }

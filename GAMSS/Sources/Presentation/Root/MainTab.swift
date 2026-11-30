@@ -8,12 +8,14 @@
 import Foundation
 
 enum MainTab: CaseIterable, Hashable {
+    case shop
     case archive
     case home
     case chat
 
     var title: String {
         switch self {
+        case .shop: return "상점"
         case .archive: return "보관함"
         case .home: return "홈"
         case .chat: return "대화"
@@ -22,6 +24,7 @@ enum MainTab: CaseIterable, Hashable {
 
     var iconName: String {
         switch self {
+        case .shop: return "tabIconShop"
         case .archive: return "tabIconArchive"
         case .home: return "tabIconHome"
         case .chat: return "tabIconChat"
