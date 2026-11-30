@@ -13,7 +13,7 @@ final class ClickerGameViewModel: ObservableObject {
     static let roundDuration: TimeInterval = 30
     static let pointsPerTap = 1
     static let tickInterval: TimeInterval = 0.1
-    static let fullFillScore = 80
+    static let fullFillScore = 300
 
     @Published private(set) var elapsedTime: TimeInterval
     @Published private(set) var score: Int
