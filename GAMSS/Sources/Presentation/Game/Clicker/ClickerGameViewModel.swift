@@ -12,29 +12,47 @@ import Combine
 @MainActor
 final class ClickerGameViewModel: ObservableObject {
     private static let tickInterval: TimeInterval = 0.1
+    private static let initialCountdown: Int = 3
+    private static let bonusAnimationDuration: TimeInterval = 1.2
+    private static let bonusAnimationFrameInterval: UInt64 = 16
 
     @Published private(set) var elapsedTime: TimeInterval = 0
     @Published private(set) var score: Int = 0
+    @Published private(set) var displayedScore: Int = 0
     @Published private(set) var isPlaying: Bool = false
     @Published private(set) var isFinished: Bool = false
+    @Published private(set) var countdown: Int? = nil
 
     private let saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase
+    private let calculateClickerGameScoreUseCase: CalculateClickerGameScoreUseCase
     private var timerTask: Task<Void, Never>?
+    private var countdownTask: Task<Void, Never>?
+    private var scoreAnimationTask: Task<Void, Never>?
     private var hasSavedCurrentRound = false
 
     init(
         saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase =
-            DefaultSaveClickerGameRecordUseCase()
+            DefaultSaveClickerGameRecordUseCase(),
+
+        calculateClickerGameScoreUseCase: CalculateClickerGameScoreUseCase =
+            DefaultCalculateClickerGameScoreUseCase()
     ) {
-        self.saveClickerGameRecordUseCase = saveClickerGameRecordUseCase
+        self.saveClickerGameRecordUseCase =
+            saveClickerGameRecordUseCase
+
+        self.calculateClickerGameScoreUseCase =
+            calculateClickerGameScoreUseCase
     }
 
     var formattedScore: String {
-        String(format: "%05d", score)
+        String(format: "%05d", displayedScore)
     }
 
     var formattedTime: String {
-        String(format: "%.1f초", elapsedTime)
+        String(
+            format: "%.1f초",
+            max(0, ClickerGameRules.roundDuration - elapsedTime)
+        )
     }
 
     var fillProgress: Double {
@@ -45,15 +63,22 @@ final class ClickerGameViewModel: ObservableObject {
     }
 
     func start() {
-        guard !isPlaying, !isFinished else { return }
-        beginRound(resetScore: false)
+        guard !isPlaying, !isFinished, countdown == nil else { return }
+        beginCountdown(resetScore: false)
     }
 
     func restart() {
-        beginRound(resetScore: true)
+        beginCountdown(resetScore: true)
     }
 
     func stop() {
+        countdownTask?.cancel()
+        countdownTask = nil
+        countdown = nil
+
+        scoreAnimationTask?.cancel()
+        scoreAnimationTask = nil
+
         timerTask?.cancel()
         timerTask = nil
 
@@ -67,6 +92,7 @@ final class ClickerGameViewModel: ObservableObject {
         guard isPlaying else { return }
 
         score += ClickerGameRules.pointsPerTap
+        displayedScore = score
 
         if fillProgress >= 1 {
             finishRound()
@@ -86,19 +112,45 @@ final class ClickerGameViewModel: ObservableObject {
         }
     }
 
-    private func beginRound(resetScore: Bool) {
+    private func beginCountdown(resetScore: Bool) {
+        countdownTask?.cancel()
+        countdownTask = nil
+        scoreAnimationTask?.cancel()
+        scoreAnimationTask = nil
         timerTask?.cancel()
+        timerTask = nil
 
         elapsedTime = 0
 
         if resetScore {
             score = 0
+            displayedScore = 0
         }
 
         hasSavedCurrentRound = false
         isFinished = false
-        isPlaying = true
+        isPlaying = false
 
+        countdownTask = Task { [weak self] in
+            guard let self else { return }
+
+            for value in stride(from: Self.initialCountdown, through: 1, by: -1) {
+                self.countdown = value
+
+                try? await Task.sleep(for: .seconds(1))
+
+                guard !Task.isCancelled else { return }
+            }
+
+            self.countdown = nil
+            self.countdownTask = nil
+            self.beginRound()
+        }
+    }
+
+    private func beginRound() {
+        timerTask?.cancel()
+        isPlaying = true
         startTimer()
     }
 
@@ -111,7 +163,56 @@ final class ClickerGameViewModel: ObservableObject {
         timerTask?.cancel()
         timerTask = nil
 
+        // 보너스 적용 전 점수
+        let previousScore = score
+        Log.info("보너스 적용 전: \(previousScore)")
+
+        // 보너스가 합산된 최종 점수 반영
+        score = calculateClickerGameScoreUseCase.execute(
+            score: previousScore,
+            elapsedTime: elapsedTime
+        )
+
+        // 보너스 적용 후 점수
+        Log.info("보너스 적용 후: \(score)")
+
+        animateDisplayedScore(from: previousScore, to: score)
+
         saveCurrentRound()
+    }
+
+    private func animateDisplayedScore(from startScore: Int, to endScore: Int) {
+        scoreAnimationTask?.cancel()
+        scoreAnimationTask = nil
+
+        guard endScore > startScore else {
+            displayedScore = endScore
+            return
+        }
+
+        let totalDelta = Double(endScore - startScore)
+        let duration = Self.bonusAnimationDuration
+        let startTime = Date()
+
+        scoreAnimationTask = Task { [weak self] in
+            guard let self else { return }
+
+            while !Task.isCancelled {
+                let elapsed = Date().timeIntervalSince(startTime)
+                let progress = min(1.0, elapsed / duration)
+                let easedProgress = 1.0 - pow(1.0 - progress, 3)
+
+                self.displayedScore = startScore + Int((totalDelta * easedProgress).rounded())
+
+                if progress >= 1.0 {
+                    self.displayedScore = endScore
+                    self.scoreAnimationTask = nil
+                    return
+                }
+
+                try? await Task.sleep(for: .milliseconds(Self.bonusAnimationFrameInterval))
+            }
+        }
     }
 
     private func saveCurrentRound() {

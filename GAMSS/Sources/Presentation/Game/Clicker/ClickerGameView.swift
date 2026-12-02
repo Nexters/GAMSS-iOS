@@ -10,45 +10,64 @@ import SwiftUI
 struct ClickerGameView: View {
     @StateObject private var viewModel: ClickerGameViewModel
     @SwiftUI.Environment(\.dismiss) private var dismiss
-
+    
     init(viewModel: ClickerGameViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
     }
-
+    
     var body: some View {
-        VStack(spacing: 0) {
-            NavigationBarView(leading: .backButton, onBack: { dismiss() })
-
-            statsRow
-                .padding(.horizontal, Spacing.spacing600)
-                .padding(.top, 30)
-
-            GeometryReader { geo in
-                let boardSize = min(geo.size.width - Spacing.spacing800, geo.size.height, 268)
-                ClickerCharacterBoardView(fillProgress: viewModel.fillProgress, boardSize: boardSize)
-                    .frame(width: geo.size.width, height: geo.size.height)
+        ZStack {
+            VStack(spacing: 0) {
+                NavigationBarView(leading: .backButton, onBack: { dismiss() })
+                
+                statsRow
+                    .padding(.horizontal, Spacing.spacing600)
+                    .padding(.top, 30)
+                
+                GeometryReader { geo in
+                    let boardSize = min(geo.size.width - Spacing.spacing800, geo.size.height, 268)
+                    ClickerCharacterBoardView(fillProgress: viewModel.fillProgress, boardSize: boardSize)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
+                
+                keysRow
+                    .padding(.bottom, 42)
             }
-
-            keysRow
-                .padding(.bottom, 42)
+            
+            if let countdown = viewModel.countdown {
+                countdownOverlay(count: countdown)
+            }
         }
         .hidesTabBar()
         .onAppear(perform: viewModel.start)
         .onDisappear(perform: viewModel.stop)
     }
-
+    
+    private func countdownOverlay(count: Int) -> some View {
+        ZStack {
+            Color.black
+                .opacity(0.6)
+                .ignoresSafeArea()
+            
+            Image("clicker_countdown_\(count)")
+                .id(count)
+                .transition(.scale(scale: 1.2).combined(with: .opacity))
+        }
+        .animation(.easeOut(duration: 0.25), value: count)
+    }
+    
     private var statsRow: some View {
         HStack(alignment: .center, spacing: 36) {
             timerColumn
                 .frame(maxWidth: .infinity)
-
+            
             scoreBox
-
+            
             restartColumn
                 .frame(maxWidth: .infinity)
         }
     }
-
+    
     private var timerColumn: some View {
         VStack(spacing: Spacing.spacing025) {
             Image("clock")
@@ -60,7 +79,7 @@ struct ClickerGameView: View {
                 .foregroundStyle(Color.colorGray900)
         }
     }
-
+    
     private var scoreBox: some View {
         Text("\(viewModel.formattedScore) 점")
             .typography(.title2)
@@ -74,7 +93,7 @@ struct ClickerGameView: View {
                     .stroke(Color.colorGray950, lineWidth: 1.5)
             )
     }
-
+    
     private var restartColumn: some View {
         Button(action: viewModel.restart) {
             VStack(spacing: Spacing.spacing025) {
@@ -88,7 +107,7 @@ struct ClickerGameView: View {
         }
         .buttonStyle(.plain)
     }
-
+    
     private var keysRow: some View {
         HStack {
             ClickerKeycapView(
@@ -103,7 +122,7 @@ struct ClickerGameView: View {
         }
         .padding(.horizontal, Spacing.spacing350)
     }
-
+    
     private func handleTap() {
         viewModel.tap()
     }
