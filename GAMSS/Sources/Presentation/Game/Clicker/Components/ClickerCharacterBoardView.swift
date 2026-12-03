@@ -9,8 +9,15 @@ import SwiftUI
 
 /// 외곽선 아래에 실루엣을 두고, 클릭 진행도만큼 발부터 머리 쪽으로 올린다.
 struct ClickerCharacterBoardView: View {
+    private struct CelebrationValues {
+        var scale: CGFloat = 1.0
+        var offsetY: CGFloat = 0
+        var rotation: Angle = .zero
+    }
+
     let fillProgress: Double
     var boardSize: CGFloat = 268
+    var celebrationTrigger: Int = 0
 
     var body: some View {
         ZStack {
@@ -22,6 +29,40 @@ struct ClickerCharacterBoardView: View {
                 .padding(64)
         }
         .frame(width: boardSize, height: boardSize)
+        .keyframeAnimator(
+            initialValue: CelebrationValues(),
+            trigger: celebrationTrigger
+        ) { content, value in
+            content
+                .scaleEffect(value.scale)
+                .rotationEffect(value.rotation)
+                .offset(y: value.offsetY)
+        } keyframes: { _ in
+            KeyframeTrack(\.scale) {
+                SpringKeyframe(1.16, duration: 0.13)
+                SpringKeyframe(0.90, duration: 0.13)
+                SpringKeyframe(1.14, duration: 0.13)
+                SpringKeyframe(0.93, duration: 0.13)
+                SpringKeyframe(1.08, duration: 0.13)
+                SpringKeyframe(1.0, duration: 0.15)
+            }
+            KeyframeTrack(\.offsetY) {
+                SpringKeyframe(-32, duration: 0.13)
+                SpringKeyframe(4, duration: 0.13)
+                SpringKeyframe(-24, duration: 0.13)
+                SpringKeyframe(2, duration: 0.13)
+                SpringKeyframe(-12, duration: 0.13)
+                SpringKeyframe(0, duration: 0.15)
+            }
+            KeyframeTrack(\.rotation) {
+                SpringKeyframe(.degrees(-14), duration: 0.13)
+                SpringKeyframe(.degrees(14), duration: 0.13)
+                SpringKeyframe(.degrees(-11), duration: 0.13)
+                SpringKeyframe(.degrees(11), duration: 0.13)
+                SpringKeyframe(.degrees(-6), duration: 0.13)
+                SpringKeyframe(.zero, duration: 0.15)
+            }
+        }
         .animation(.easeOut(duration: 0.12), value: fillProgress)
     }
 

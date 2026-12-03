@@ -13,8 +13,11 @@ import Combine
 final class ClickerGameViewModel: ObservableObject {
     private static let tickInterval: TimeInterval = 0.1
     private static let initialCountdown: Int = 3
+    private static let celebrationDuration: TimeInterval = 0.8
     private static let bonusAnimationDuration: TimeInterval = 1.2
     private static let bonusAnimationFrameInterval: UInt64 = 16
+    private static let scoreBoardDelayAfterBonus: TimeInterval = 0.6
+    private static let scoreBoardDelayWithoutBonus: TimeInterval = 0.5
 
     @Published private(set) var elapsedTime: TimeInterval = 0
     @Published private(set) var score: Int = 0
@@ -22,9 +25,13 @@ final class ClickerGameViewModel: ObservableObject {
     @Published private(set) var isPlaying: Bool = false
     @Published private(set) var isFinished: Bool = false
     @Published private(set) var countdown: Int? = nil
+    @Published private(set) var celebrationTrigger: Int = 0
+    @Published private(set) var isShowingScoreBoard: Bool = false
+    @Published private(set) var scoreRecords: [ClickerScoreRecord] = []
 
     private let saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase
     private let calculateClickerGameScoreUseCase: CalculateClickerGameScoreUseCase
+    private let fetchClickerGameRecordsUseCase: FetchClickerGameRecordsUseCase
     private var timerTask: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
     private var scoreAnimationTask: Task<Void, Never>?
@@ -35,13 +42,21 @@ final class ClickerGameViewModel: ObservableObject {
             DefaultSaveClickerGameRecordUseCase(),
 
         calculateClickerGameScoreUseCase: CalculateClickerGameScoreUseCase =
-            DefaultCalculateClickerGameScoreUseCase()
+            DefaultCalculateClickerGameScoreUseCase(),
+
+        fetchClickerGameRecordsUseCase: FetchClickerGameRecordsUseCase =
+            DefaultFetchClickerGameRecordsUseCase()
     ) {
         self.saveClickerGameRecordUseCase =
             saveClickerGameRecordUseCase
 
         self.calculateClickerGameScoreUseCase =
             calculateClickerGameScoreUseCase
+
+        self.fetchClickerGameRecordsUseCase =
+            fetchClickerGameRecordsUseCase
+
+        loadScoreRecords()
     }
 
     var formattedScore: String {
@@ -130,6 +145,7 @@ final class ClickerGameViewModel: ObservableObject {
         hasSavedCurrentRound = false
         isFinished = false
         isPlaying = false
+        isShowingScoreBoard = false
 
         countdownTask = Task { [weak self] in
             guard let self else { return }
@@ -176,26 +192,60 @@ final class ClickerGameViewModel: ObservableObject {
         // 보너스 적용 후 점수
         Log.info("보너스 적용 후: \(score)")
 
-        animateDisplayedScore(from: previousScore, to: score)
+        if score > previousScore {
+            celebrationTrigger += 1
+            animateDisplayedScore(
+                from: previousScore,
+                to: score,
+                delay: Self.celebrationDuration
+            )
+        } else {
+            displayedScore = score
+            scheduleScoreBoardPresentation(delay: Self.scoreBoardDelayWithoutBonus)
+        }
 
         saveCurrentRound()
     }
 
-    private func animateDisplayedScore(from startScore: Int, to endScore: Int) {
+    private func scheduleScoreBoardPresentation(delay: TimeInterval) {
+        scoreAnimationTask?.cancel()
+        scoreAnimationTask = Task { [weak self] in
+            guard let self else { return }
+
+            try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
+            guard !Task.isCancelled else { return }
+
+            self.isShowingScoreBoard = true
+            self.scoreAnimationTask = nil
+        }
+    }
+
+    private func animateDisplayedScore(
+        from startScore: Int,
+        to endScore: Int,
+        delay: TimeInterval = 0
+    ) {
         scoreAnimationTask?.cancel()
         scoreAnimationTask = nil
 
         guard endScore > startScore else {
             displayedScore = endScore
+            scheduleScoreBoardPresentation(delay: Self.scoreBoardDelayWithoutBonus)
             return
         }
 
         let totalDelta = Double(endScore - startScore)
         let duration = Self.bonusAnimationDuration
-        let startTime = Date()
 
         scoreAnimationTask = Task { [weak self] in
             guard let self else { return }
+
+            if delay > 0 {
+                try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
+                guard !Task.isCancelled else { return }
+            }
+
+            let startTime = Date()
 
             while !Task.isCancelled {
                 let elapsed = Date().timeIntervalSince(startTime)
@@ -206,11 +256,30 @@ final class ClickerGameViewModel: ObservableObject {
 
                 if progress >= 1.0 {
                     self.displayedScore = endScore
-                    self.scoreAnimationTask = nil
-                    return
+                    break
                 }
 
                 try? await Task.sleep(for: .milliseconds(Self.bonusAnimationFrameInterval))
+            }
+
+            guard !Task.isCancelled else { return }
+
+            try? await Task.sleep(for: .milliseconds(Int(Self.scoreBoardDelayAfterBonus * 1000)))
+            guard !Task.isCancelled else { return }
+
+            self.isShowingScoreBoard = true
+            self.scoreAnimationTask = nil
+        }
+    }
+
+    private func loadScoreRecords() {
+        Task { [weak self] in
+            guard let self else { return }
+
+            do {
+                self.scoreRecords = try await fetchClickerGameRecordsUseCase.execute()
+            } catch {
+                Log.error("클리커 기록 조회 실패: \(error)")
             }
         }
     }
@@ -230,6 +299,7 @@ final class ClickerGameViewModel: ObservableObject {
                     score: score,
                     elapsedTime: elapsedTime
                 )
+                self.scoreRecords = try await fetchClickerGameRecordsUseCase.execute()
             } catch {
                 Log.error("클리커 기록 저장 실패: \(error)")
             }

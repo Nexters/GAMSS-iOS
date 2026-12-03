@@ -26,7 +26,11 @@ struct ClickerGameView: View {
                 
                 GeometryReader { geo in
                     let boardSize = min(geo.size.width - 40, geo.size.height)
-                    ClickerCharacterBoardView(fillProgress: viewModel.fillProgress, boardSize: boardSize)
+                    ClickerCharacterBoardView(
+                        fillProgress: viewModel.fillProgress,
+                        boardSize: boardSize,
+                        celebrationTrigger: viewModel.celebrationTrigger
+                    )
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
                 
@@ -37,7 +41,17 @@ struct ClickerGameView: View {
             if let countdown = viewModel.countdown {
                 countdownOverlay(count: countdown)
             }
+            
+            if viewModel.isShowingScoreBoard {
+                ClickerScoreBoardOverlay(
+                    records: viewModel.scoreRecords,
+                    onRestart: viewModel.restart,
+                    onExit: { dismiss() }
+                )
+                .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.25), value: viewModel.isShowingScoreBoard)
         .hidesTabBar()
         .onAppear(perform: viewModel.start)
         .onDisappear(perform: viewModel.stop)
@@ -45,7 +59,7 @@ struct ClickerGameView: View {
     
     private func countdownOverlay(count: Int) -> some View {
         ZStack {
-            Color.black
+            Color.colorBlack
                 .opacity(0.6)
                 .ignoresSafeArea()
             
@@ -125,6 +139,113 @@ struct ClickerGameView: View {
     
     private func handleTap() {
         viewModel.tap()
+    }
+}
+
+private struct ClickerScoreBoardOverlay: View {
+    let records: [ClickerScoreRecord]
+    let onRestart: () -> Void
+    let onExit: () -> Void
+    
+    var body: some View {
+        ZStack {
+            Color.colorBlack
+                .opacity(0.6)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                Text("내 점수")
+                    .typography(.subtitle2)
+                    .foregroundStyle(Color.colorGray900)
+                    .padding(.top, 28)
+                    .padding(.bottom, 24)
+                
+                dashedDivider
+                    .padding(.bottom, 18)
+                
+                VStack(spacing: 12) {
+                    ForEach(0..<10, id: \.self) { index in
+                        let record = index < records.count ? records[index] : nil
+                        scoreRow(rank: index + 1, record: record)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 18)
+                
+                dashedDivider
+                    .padding(.bottom, 24)
+                
+                HStack(spacing: 8) {
+                    Button(action: onRestart) {
+                        Text("다시하기")
+                            .typography(.title5)
+                            .foregroundStyle(Color.colorGray600)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(Color.colorGray100)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.radius200))
+                    }
+                    .buttonStyle(.plain)
+                    
+                    Button(action: onExit) {
+                        Text("종료")
+                            .typography(.title5)
+                            .foregroundStyle(Color.colorWhite)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(Color.colorGray950)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.radius200))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.bottom, 40)
+            }
+            .padding(.horizontal, 28)
+            .background {
+                Image("clicker_result_background")
+                    .resizable()
+            }
+            .padding(.horizontal, 18)
+        }
+    }
+    
+    private var dashedDivider: some View {
+        GeometryReader { geo in
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 0.5))
+                path.addLine(to: CGPoint(x: geo.size.width, y: 0.5))
+            }
+            .stroke(
+                Color.colorGray300,
+                style: StrokeStyle(lineWidth: 1, dash: [4, 4])
+            )
+        }
+        .frame(height: 1)
+    }
+    
+    private func scoreRow(rank: Int, record: ClickerScoreRecord?) -> some View {
+        HStack {
+            Text("\(rank)")
+                .typography(.body4Regular)
+                .monospacedDigit()
+                .foregroundStyle(Color.colorGray800)
+                .frame(width: 28, alignment: .leading)
+            
+            Spacer()
+            
+            Text(record.map { "\($0.score)점" } ?? "0점")
+                .typography(.body4Regular)
+                .monospacedDigit()
+                .foregroundStyle(Color.colorGray800)
+            
+            Spacer()
+            
+            Text(record?.formattedDate ?? "-")
+                .typography(.body4Regular)
+                .monospacedDigit()
+                .foregroundStyle(Color.colorGray800)
+                .frame(width: 92, alignment: .trailing)
+        }
     }
 }
 

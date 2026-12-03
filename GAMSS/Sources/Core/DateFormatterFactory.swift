@@ -20,6 +20,13 @@ enum DateFormatterFactory {
         formatter.dateFormat = "yyyy.MM"
         return formatter
     }
+
+    /// `yyyy.MM.dd`
+    static var fullDateWithDot: DateFormatter {
+        let formatter = dateFormatter()
+        formatter.dateFormat = "yyyy.MM.dd"
+        return formatter
+    }
     
     /// `yyyy-MM-dd`
     static var dateWithHypen: DateFormatter {
