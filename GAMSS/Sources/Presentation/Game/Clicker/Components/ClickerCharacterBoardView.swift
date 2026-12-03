@@ -14,34 +14,37 @@ struct ClickerCharacterBoardView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: Radius.radius050)
-                .fill(Color.colorWhite)
-                .shadow(color: Color.colorBlack.opacity(0.08), radius: 10, y: 4)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.radius050)
-                        .stroke(Color.colorGray950, lineWidth: 1.5)
-                )
+            Image("angry_clicker_background")
+                .resizable()
+                .scaledToFit()
 
             character
-                .padding(boardSize * 0.14)
+                .padding(64)
         }
         .frame(width: boardSize, height: boardSize)
-        .rotationEffect(.degrees(3))
         .animation(.easeOut(duration: 0.12), value: fillProgress)
     }
 
     private var character: some View {
-        ZStack {
-            Image("angry_clicker_background")
-                .resizable()
-                .scaledToFit()
-                .opacity(0)
+        Image("angry_clicker_empty")
+            .resizable()
+            .scaledToFit()
+            .overlay {
+                GeometryReader { geo in
+                    let fillWidth = geo.size.width * (394.0 / 405.0)
+                    let fillHeight = geo.size.height * (380.0 / 385.0)
 
-            Image("angry_clicker_fill")
-                .resizable()
-                .scaledToFit()
-                .mask {
-                    GeometryReader { geo in
+                    ZStack(alignment: .trailing) {
+                        Image("angry_clicker_fill")
+                            .resizable()
+                            .frame(width: fillWidth, height: fillHeight)
+
+                        Image("angry_clicker_outline")
+                            .resizable()
+                            .frame(width: geo.size.width, height: geo.size.height)
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .mask {
                         VStack(spacing: 0) {
                             Spacer(minLength: 0)
                             Rectangle()
@@ -49,11 +52,7 @@ struct ClickerCharacterBoardView: View {
                         }
                     }
                 }
-
-            Image("angry_clicker_outline")
-                .resizable()
-                .scaledToFit()
-        }
+            }
     }
 }
 

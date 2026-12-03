@@ -25,7 +25,7 @@ struct ClickerGameView: View {
                     .padding(.top, 30)
                 
                 GeometryReader { geo in
-                    let boardSize = min(geo.size.width - Spacing.spacing800, geo.size.height, 268)
+                    let boardSize = min(geo.size.width - 40, geo.size.height)
                     ClickerCharacterBoardView(fillProgress: viewModel.fillProgress, boardSize: boardSize)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
