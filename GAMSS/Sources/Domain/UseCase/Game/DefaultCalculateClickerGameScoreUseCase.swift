@@ -13,29 +13,33 @@ struct DefaultCalculateClickerGameScoreUseCase:
     func execute(
         score: Int,
         elapsedTime: TimeInterval
-    ) -> Int {
-        var finalScore = score
-
+    ) -> ClickerGameScoreResult {
         let isCompleted =
             score >= ClickerGameRules.fullFillScore &&
             elapsedTime < ClickerGameRules.roundDuration
 
-        if isCompleted {
-            let remainingTime = max(
-                0,
-                ClickerGameRules.roundDuration - elapsedTime
+        guard isCompleted else {
+            return ClickerGameScoreResult(
+                tapScore: score,
+                completionBonus: 0,
+                timeBonus: 0
             )
-
-            let remainingTicks = Int(
-                (remainingTime / ClickerGameRules.timeBonusUnit)
-                    .rounded()
-            )
-
-            finalScore += ClickerGameRules.completionBonus
-            finalScore += remainingTicks *
-                ClickerGameRules.pointsPerTimeBonusUnit
         }
 
-        return finalScore
+        let remainingTime = max(
+            0,
+            ClickerGameRules.roundDuration - elapsedTime
+        )
+
+        let remainingTicks = Int(
+            (remainingTime / ClickerGameRules.timeBonusUnit)
+                .rounded()
+        )
+
+        return ClickerGameScoreResult(
+            tapScore: score,
+            completionBonus: ClickerGameRules.completionBonus,
+            timeBonus: remainingTicks * ClickerGameRules.pointsPerTimeBonusUnit
+        )
     }
 }

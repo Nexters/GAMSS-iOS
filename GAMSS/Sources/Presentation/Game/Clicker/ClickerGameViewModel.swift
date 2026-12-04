@@ -13,11 +13,17 @@ import Combine
 final class ClickerGameViewModel: ObservableObject {
     private static let tickInterval: TimeInterval = 0.1
     private static let initialCountdown: Int = 3
-    private static let celebrationDuration: TimeInterval = 0.8
-    private static let bonusAnimationDuration: TimeInterval = 1.2
     private static let bonusAnimationFrameInterval: UInt64 = 16
-    private static let scoreBoardDelayAfterBonus: TimeInterval = 0.6
     private static let scoreBoardDelayWithoutBonus: TimeInterval = 0.5
+
+    /// 보너스 연출 타임라인. 모든 시각은 라운드가 끝난 순간 기준이다.
+    private enum BonusTimeline {
+        static let completionBonusAt: TimeInterval = 0.8
+        static let completionCountUpDuration: TimeInterval = 0.6
+        static let timeBonusAt: TimeInterval = 2.0
+        static let timeCountUpDuration: TimeInterval = 1.2
+        static let scoreBoardAt: TimeInterval = 4.0
+    }
 
     @Published private(set) var elapsedTime: TimeInterval = 0
     @Published private(set) var score: Int = 0
@@ -27,6 +33,8 @@ final class ClickerGameViewModel: ObservableObject {
     @Published private(set) var countdown: Int? = nil
     @Published private(set) var celebrationTrigger: Int = 0
     @Published private(set) var isShowingScoreBoard: Bool = false
+    @Published private(set) var visibleCompletionBonus: Int? = nil
+    @Published private(set) var visibleTimeBonus: Int? = nil
     @Published private(set) var scoreRecords: [ClickerScoreRecord] = []
 
     private let saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase
@@ -146,6 +154,8 @@ final class ClickerGameViewModel: ObservableObject {
         isFinished = false
         isPlaying = false
         isShowingScoreBoard = false
+        visibleCompletionBonus = nil
+        visibleTimeBonus = nil
 
         countdownTask = Task { [weak self] in
             guard let self else { return }
@@ -179,26 +189,14 @@ final class ClickerGameViewModel: ObservableObject {
         timerTask?.cancel()
         timerTask = nil
 
-        // 보너스 적용 전 점수
-        let previousScore = score
-        Log.info("보너스 적용 전: \(previousScore)")
-
-        // 보너스가 합산된 최종 점수 반영
-        score = calculateClickerGameScoreUseCase.execute(
-            score: previousScore,
+        let result = calculateClickerGameScoreUseCase.execute(
+            score: score,
             elapsedTime: elapsedTime
         )
+        score = result.totalScore
 
-        // 보너스 적용 후 점수
-        Log.info("보너스 적용 후: \(score)")
-
-        if score > previousScore {
-            celebrationTrigger += 1
-            animateDisplayedScore(
-                from: previousScore,
-                to: score,
-                delay: Self.celebrationDuration
-            )
+        if result.hasBonus {
+            playBonusSequence(result)
         } else {
             displayedScore = score
             scheduleScoreBoardPresentation(delay: Self.scoreBoardDelayWithoutBonus)
@@ -207,64 +205,78 @@ final class ClickerGameViewModel: ObservableObject {
         saveCurrentRound()
     }
 
+    private func playBonusSequence(_ result: ClickerGameScoreResult) {
+        scoreAnimationTask?.cancel()
+        displayedScore = result.tapScore
+        celebrationTrigger += 1
+
+        let clock = ContinuousClock()
+        let startedAt = clock.now
+        let afterCompletion = result.tapScore + result.completionBonus
+
+        scoreAnimationTask = Task { [weak self] in
+            guard let self else { return }
+
+            guard await Self.sleep(until: BonusTimeline.completionBonusAt, from: startedAt, clock: clock) else { return }
+            self.visibleCompletionBonus = result.completionBonus
+            guard await self.countUpDisplayedScore(
+                from: result.tapScore,
+                to: afterCompletion,
+                duration: BonusTimeline.completionCountUpDuration
+            ) else { return }
+
+            guard await Self.sleep(until: BonusTimeline.timeBonusAt, from: startedAt, clock: clock) else { return }
+            self.visibleTimeBonus = result.timeBonus
+            guard await self.countUpDisplayedScore(
+                from: afterCompletion,
+                to: result.totalScore,
+                duration: BonusTimeline.timeCountUpDuration
+            ) else { return }
+
+            guard await Self.sleep(until: BonusTimeline.scoreBoardAt, from: startedAt, clock: clock) else { return }
+            self.visibleCompletionBonus = nil
+            self.visibleTimeBonus = nil
+            self.isShowingScoreBoard = true
+            self.scoreAnimationTask = nil
+        }
+    }
+
+    /// 취소되면 false를 돌려 연출을 중단한다.
+    private static func sleep(
+        until offset: TimeInterval,
+        from start: ContinuousClock.Instant,
+        clock: ContinuousClock
+    ) async -> Bool {
+        try? await clock.sleep(until: start.advanced(by: .milliseconds(Int(offset * 1000))))
+        return !Task.isCancelled
+    }
+
+    private func countUpDisplayedScore(
+        from startScore: Int,
+        to endScore: Int,
+        duration: TimeInterval
+    ) async -> Bool {
+        let totalDelta = Double(endScore - startScore)
+        let startTime = Date()
+
+        while !Task.isCancelled {
+            let progress = min(1.0, Date().timeIntervalSince(startTime) / duration)
+            let easedProgress = 1.0 - pow(1.0 - progress, 3)
+            displayedScore = startScore + Int((totalDelta * easedProgress).rounded())
+
+            if progress >= 1.0 { return true }
+
+            try? await Task.sleep(for: .milliseconds(Self.bonusAnimationFrameInterval))
+        }
+        return false
+    }
+
     private func scheduleScoreBoardPresentation(delay: TimeInterval) {
         scoreAnimationTask?.cancel()
         scoreAnimationTask = Task { [weak self] in
             guard let self else { return }
 
             try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
-            guard !Task.isCancelled else { return }
-
-            self.isShowingScoreBoard = true
-            self.scoreAnimationTask = nil
-        }
-    }
-
-    private func animateDisplayedScore(
-        from startScore: Int,
-        to endScore: Int,
-        delay: TimeInterval = 0
-    ) {
-        scoreAnimationTask?.cancel()
-        scoreAnimationTask = nil
-
-        guard endScore > startScore else {
-            displayedScore = endScore
-            scheduleScoreBoardPresentation(delay: Self.scoreBoardDelayWithoutBonus)
-            return
-        }
-
-        let totalDelta = Double(endScore - startScore)
-        let duration = Self.bonusAnimationDuration
-
-        scoreAnimationTask = Task { [weak self] in
-            guard let self else { return }
-
-            if delay > 0 {
-                try? await Task.sleep(for: .milliseconds(Int(delay * 1000)))
-                guard !Task.isCancelled else { return }
-            }
-
-            let startTime = Date()
-
-            while !Task.isCancelled {
-                let elapsed = Date().timeIntervalSince(startTime)
-                let progress = min(1.0, elapsed / duration)
-                let easedProgress = 1.0 - pow(1.0 - progress, 3)
-
-                self.displayedScore = startScore + Int((totalDelta * easedProgress).rounded())
-
-                if progress >= 1.0 {
-                    self.displayedScore = endScore
-                    break
-                }
-
-                try? await Task.sleep(for: .milliseconds(Self.bonusAnimationFrameInterval))
-            }
-
-            guard !Task.isCancelled else { return }
-
-            try? await Task.sleep(for: .milliseconds(Int(Self.scoreBoardDelayAfterBonus * 1000)))
             guard !Task.isCancelled else { return }
 
             self.isShowingScoreBoard = true

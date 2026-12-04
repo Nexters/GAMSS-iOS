@@ -11,5 +11,5 @@ protocol CalculateClickerGameScoreUseCase {
     func execute(
         score: Int,
         elapsedTime: TimeInterval
-    ) -> Int
+    ) -> ClickerGameScoreResult
 }

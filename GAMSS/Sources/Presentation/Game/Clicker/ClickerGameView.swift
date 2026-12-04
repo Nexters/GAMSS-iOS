@@ -23,6 +23,7 @@ struct ClickerGameView: View {
                 statsRow
                     .padding(.horizontal, Spacing.spacing600)
                     .padding(.top, 30)
+                    .zIndex(1)
                 
                 GeometryReader { geo in
                     let boardSize = min(geo.size.width - 40, geo.size.height)
@@ -106,6 +107,32 @@ struct ClickerGameView: View {
                 Rectangle()
                     .stroke(Color.colorGray950, lineWidth: 1.5)
             )
+            .overlay(alignment: .bottom) {
+                bonusLabels
+                    .fixedSize()
+                    .alignmentGuide(.bottom) { $0[.top] - Spacing.spacing300 }
+            }
+    }
+
+    private var bonusLabels: some View {
+        VStack(spacing: Spacing.spacing050) {
+            if let completionBonus = viewModel.visibleCompletionBonus {
+                bonusLabel("클리어 보너스 +\(completionBonus)")
+            }
+            if let timeBonus = viewModel.visibleTimeBonus {
+                bonusLabel("시간 보너스 +\(timeBonus)")
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: viewModel.visibleCompletionBonus)
+        .animation(.easeOut(duration: 0.2), value: viewModel.visibleTimeBonus)
+    }
+
+    private func bonusLabel(_ text: String) -> some View {
+        Text(text)
+            .typography(.subtitle4)
+            .monospacedDigit()
+            .foregroundStyle(Color.colorGray900)
+            .transition(.opacity)
     }
     
     private var restartColumn: some View {
