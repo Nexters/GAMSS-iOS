@@ -41,4 +41,11 @@ enum DateFormatterFactory {
         formatter.dateFormat = "yyyy-MM"
         return formatter
     }
+
+    /// `yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX` (예: 2026-12-04T00:58:23.324Z)
+    static var dateTimeWithMilliseconds: DateFormatter {
+        let formatter = dateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"
+        return formatter
+    }
 }

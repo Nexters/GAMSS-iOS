@@ -5,28 +5,20 @@
 
 import Foundation
 
+/// 점수판에는 내 최고 기록 상위 N개만 보여주므로 점수 높은 순 첫 페이지만 가져온다.
 struct DefaultFetchClickerGameRecordsUseCase: FetchClickerGameRecordsUseCase {
-    private let userDefaults: UserDefaults
+    private let gameRepository: GameRepository
 
-    init(userDefaults: UserDefaults = .standard) {
-        self.userDefaults = userDefaults
+    init(gameRepository: GameRepository) {
+        self.gameRepository = gameRepository
     }
 
     func execute() async throws -> [ClickerScoreRecord] {
-        guard let data = userDefaults.data(forKey: ClickerGameRules.recordsStorageKey),
-              let records = try? JSONDecoder().decode([ClickerScoreRecord].self, from: data) else {
-            return []
-        }
-
-        return Array(
-            records
-                .sorted {
-                    if $0.score != $1.score {
-                        return $0.score > $1.score
-                    }
-                    return $0.date > $1.date
-                }
-                .prefix(ClickerGameRules.maxRecordCount)
+        try await gameRepository.fetchMyRecords(
+            gameType: .clicker,
+            sort: .scoreDesc,
+            page: 0,
+            size: ClickerGameRules.maxRecordCount
         )
     }
 }

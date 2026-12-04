@@ -63,9 +63,11 @@ struct GameListView: View {
     private func destination(for game: GameListItem) -> some View {
         switch game {
         case .clicker:
+            let gameRepository = DefaultGameRepository(networkManager: NetworkManager.shared)
             ClickerGameView(
                 viewModel: ClickerGameViewModel(
-                    saveClickerGameRecordUseCase: DefaultSaveClickerGameRecordUseCase()
+                    saveClickerGameRecordUseCase: DefaultSaveClickerGameRecordUseCase(gameRepository: gameRepository),
+                    fetchClickerGameRecordsUseCase: DefaultFetchClickerGameRecordsUseCase(gameRepository: gameRepository)
                 )
             )
         }

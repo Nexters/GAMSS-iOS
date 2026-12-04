@@ -278,7 +278,13 @@ private struct ClickerScoreBoardOverlay: View {
 
 #Preview {
     NavigationStack {
-        ClickerGameView(viewModel: ClickerGameViewModel())
+        let gameRepository = DefaultGameRepository(networkManager: NetworkManager.shared)
+        ClickerGameView(
+            viewModel: ClickerGameViewModel(
+                saveClickerGameRecordUseCase: DefaultSaveClickerGameRecordUseCase(gameRepository: gameRepository),
+                fetchClickerGameRecordsUseCase: DefaultFetchClickerGameRecordsUseCase(gameRepository: gameRepository)
+            )
+        )
             .background(NavigationBarHider())
     }
 }

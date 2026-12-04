@@ -46,14 +46,10 @@ final class ClickerGameViewModel: ObservableObject {
     private var hasSavedCurrentRound = false
 
     init(
-        saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase =
-            DefaultSaveClickerGameRecordUseCase(),
-
+        saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase,
+        fetchClickerGameRecordsUseCase: FetchClickerGameRecordsUseCase,
         calculateClickerGameScoreUseCase: CalculateClickerGameScoreUseCase =
-            DefaultCalculateClickerGameScoreUseCase(),
-
-        fetchClickerGameRecordsUseCase: FetchClickerGameRecordsUseCase =
-            DefaultFetchClickerGameRecordsUseCase()
+            DefaultCalculateClickerGameScoreUseCase()
     ) {
         self.saveClickerGameRecordUseCase =
             saveClickerGameRecordUseCase
@@ -301,20 +297,17 @@ final class ClickerGameViewModel: ObservableObject {
         hasSavedCurrentRound = true
 
         let score = score
-        let elapsedTime = elapsedTime
 
         Task { [weak self] in
             guard let self else { return }
 
             do {
-                try await saveClickerGameRecordUseCase.execute(
-                    score: score,
-                    elapsedTime: elapsedTime
-                )
-                self.scoreRecords = try await fetchClickerGameRecordsUseCase.execute()
+                try await saveClickerGameRecordUseCase.execute(score: score)
             } catch {
                 Log.error("클리커 기록 저장 실패: \(error)")
             }
+
+            self.loadScoreRecords()
         }
     }
 

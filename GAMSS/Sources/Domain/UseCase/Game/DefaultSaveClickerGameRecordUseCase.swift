@@ -5,43 +5,24 @@
 //  Created by 이건준 on 11/23/26.
 //
 
-
 import Foundation
 
 struct DefaultSaveClickerGameRecordUseCase: SaveClickerGameRecordUseCase {
-    private let userDefaults: UserDefaults
+    private let gameRepository: GameRepository
 
-    init(userDefaults: UserDefaults = .standard) {
-        self.userDefaults = userDefaults
+    init(gameRepository: GameRepository) {
+        self.gameRepository = gameRepository
     }
 
-    func execute(
-        score: Int,
-        elapsedTime: TimeInterval
-    ) async throws {
-        Log.info(
-            "클리커 기록 저장 요청 score=\(score) elapsedTime=\(String(format: "%.1f", elapsedTime))"
-        )
-
-        var records: [ClickerScoreRecord] = []
-        if let data = userDefaults.data(forKey: ClickerGameRules.recordsStorageKey),
-           let decoded = try? JSONDecoder().decode([ClickerScoreRecord].self, from: data) {
-            records = decoded
+    /// 한 번도 누르지 않은 판은 기록으로 남기지 않는다.
+    func execute(score: Int) async throws {
+        guard score > 0 else {
+            Log.info("클리커 기록 저장 생략 score=0")
+            return
         }
 
-        records.append(ClickerScoreRecord(score: score, date: Date()))
-        records.sort {
-            if $0.score != $1.score {
-                return $0.score > $1.score
-            }
-            return $0.date > $1.date
-        }
-
-        let topRecords = Array(records.prefix(ClickerGameRules.maxRecordCount))
-        let encoded = try JSONEncoder().encode(topRecords)
-        userDefaults.set(encoded, forKey: ClickerGameRules.recordsStorageKey)
-
-        // TODO: 최종 점수 API 전송
+        Log.info("클리커 기록 저장 요청 score=\(score)")
+        let record = try await gameRepository.saveRecord(gameType: .clicker, score: score)
+        Log.info("클리커 기록 저장 완료 id=\(record.id) score=\(record.score)")
     }
 }
-

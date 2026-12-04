@@ -8,5 +8,5 @@
 import Foundation
 
 protocol SaveClickerGameRecordUseCase {
-    func execute(score: Int, elapsedTime: TimeInterval) async throws
+    func execute(score: Int) async throws
 }
