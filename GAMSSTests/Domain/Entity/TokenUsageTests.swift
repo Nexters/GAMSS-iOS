@@ -74,4 +74,22 @@ final class TokenUsageTests: XCTestCase {
 
         XCTAssertEqual(usage.percent, 50, "환불로 음수가 된 유료 잔액이 분모를 줄여 퍼센트를 부풀리면 안 됨")
     }
+
+    func test_freePercent_computesAgainstDailyLimitOnly() {
+        let usage = TokenUsage(usedTokens: 60000, dailyLimit: 100000, exceeded: false, paidBalance: 5_000_000)
+
+        XCTAssertEqual(usage.freePercent, 60)
+    }
+
+    func test_freePercent_clampsAt100WhenUsedExceedsDailyLimit() {
+        let usage = TokenUsage(usedTokens: 150000, dailyLimit: 100000, exceeded: true, paidBalance: 0)
+
+        XCTAssertEqual(usage.freePercent, 100)
+    }
+
+    func test_freePercent_returnsZeroWhenDailyLimitIsNil() {
+        let usage = TokenUsage(usedTokens: 500, dailyLimit: nil, exceeded: false)
+
+        XCTAssertEqual(usage.freePercent, 0)
+    }
 }

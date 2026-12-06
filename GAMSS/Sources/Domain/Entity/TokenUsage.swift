@@ -28,4 +28,12 @@ struct TokenUsage: Equatable {
         let totalCapacity = max(dailyLimit + paidUsedToday + paidBalance, dailyLimit)
         return min(100, (usedTokens * 100) / totalCapacity)
     }
+
+    /// 무료 한도만 기준으로 한 사용률 — 유료 잔액을 분모에 섞지 않는다.
+    /// 계정 정보 화면의 요약 행과 토큰 사용량 상세 화면의 "무료 토큰" 카드 전용이며,
+    /// 채팅 팝오버가 쓰는 `percent`(무료+유료 합산)와는 다른 값이다.
+    var freePercent: Int {
+        guard let dailyLimit, dailyLimit > 0 else { return 0 }
+        return min(100, (usedTokens * 100) / dailyLimit)
+    }
 }

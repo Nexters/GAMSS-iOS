@@ -91,6 +91,7 @@ struct AccountView: View {
             value: viewModel.toastMessage
         )
         .hidesTabBar()
+        .task { await viewModel.loadTokenUsage() }
         .trackScreen(.accountInfo)
     }
     
@@ -118,6 +119,22 @@ struct AccountView: View {
             .buttonStyle(.plain)
         case .email:
             row
+        case .tokenUsage:
+            NavigationLink {
+                TokenUsageDetailView(
+                    viewModel: TokenUsageDetailViewModel(
+                        getTokenUsageUseCase: GetTokenUsageUseCase(
+                            memberRepository: DefaultMemberRepository(
+                                networkManager: NetworkManager.shared,
+                                tokenStorage: .shared
+                            )
+                        )
+                    )
+                )
+            } label: {
+                row
+            }
+            .buttonStyle(.plain)
         case .logout:
             Button {
                 isLogoutModalPresented = true
@@ -141,6 +158,8 @@ struct AccountView: View {
             userManager.user?.nickname ?? "-"
         case .email:
             userManager.user?.email ?? "-"
+        case .tokenUsage:
+            viewModel.tokenUsagePercent.map { "\($0)%" } ?? "-"
         case .logout, .withdraw:
             nil
         }
@@ -159,6 +178,12 @@ struct AccountView: View {
                     )
                 ),
                 deleteMemberUseCase: DefaultDeleteMemberUseCase(
+                    memberRepository: DefaultMemberRepository(
+                        networkManager: NetworkManager.shared,
+                        tokenStorage: .shared
+                    )
+                ),
+                getTokenUsageUseCase: GetTokenUsageUseCase(
                     memberRepository: DefaultMemberRepository(
                         networkManager: NetworkManager.shared,
                         tokenStorage: .shared

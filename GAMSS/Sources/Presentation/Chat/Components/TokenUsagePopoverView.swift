@@ -74,7 +74,7 @@ struct TokenUsagePopoverView: View {
                     .foregroundStyle(Color.colorGray900)
             }
 
-            progressBar(percent: usage.percent)
+            TokenUsageProgressBarView(percent: usage.percent)
 
             HStack {
                 Text("오전 5:00에 초기화됩니다")
@@ -90,28 +90,6 @@ struct TokenUsagePopoverView: View {
                 }
             }
         }
-    }
-
-    private func progressBar(percent: Int) -> some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill(Color.colorGray075)
-                    .overlay(
-                        Rectangle()
-                            .strokeBorder(Color.colorGray900, lineWidth: 1)
-                    )
-
-                Rectangle()
-                    .fill(Color.colorGray800)
-                    .overlay(
-                        Rectangle()
-                            .strokeBorder(Color.colorGray900, lineWidth: 1)
-                    )
-                    .frame(width: geometry.size.width * CGFloat(percent) / 100)
-            }
-        }
-        .frame(height: 8)
     }
 }
 

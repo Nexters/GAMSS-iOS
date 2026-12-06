@@ -93,6 +93,12 @@ struct SettingView: View {
                             networkManager: NetworkManager.shared,
                             tokenStorage: .shared
                         )
+                    ),
+                    getTokenUsageUseCase: GetTokenUsageUseCase(
+                        memberRepository: DefaultMemberRepository(
+                            networkManager: NetworkManager.shared,
+                            tokenStorage: .shared
+                        )
                     )
                 )
             )
