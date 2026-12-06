@@ -92,4 +92,28 @@ final class TokenUsageTests: XCTestCase {
 
         XCTAssertEqual(usage.freePercent, 0)
     }
+
+    func test_paidPercent_computesAgainstTodayPaidCapacityOnly() {
+        let usage = TokenUsage(usedTokens: 7299, dailyLimit: 1200, exceeded: false, paidBalance: 10_551_121)
+
+        XCTAssertEqual(usage.paidPercent, 0, "유료 잔액이 워낙 커서 오늘 쓴 몫 비중이 반올림하면 0%")
+    }
+
+    func test_paidPercent_returns100WhenPaidBalanceFullyExhausted() {
+        let usage = TokenUsage(usedTokens: 5000, dailyLimit: 1200, exceeded: true, paidBalance: 0)
+
+        XCTAssertEqual(usage.paidPercent, 100, "오늘 유료로 쓴 몫이 있는데 잔액이 0이면 유료 가용량을 다 쓴 것")
+    }
+
+    func test_paidPercent_returnsZeroWhenNoPaidUsageAndNoBalance() {
+        let usage = TokenUsage(usedTokens: 500, dailyLimit: 1200, exceeded: false, paidBalance: 0)
+
+        XCTAssertEqual(usage.paidPercent, 0, "무료 한도 안에서만 썼고 유료 잔액도 없으면 0 (분모 0 가드)")
+    }
+
+    func test_paidPercent_returnsZeroWhenDailyLimitIsNil() {
+        let usage = TokenUsage(usedTokens: 500, dailyLimit: nil, exceeded: false, paidBalance: 1000)
+
+        XCTAssertEqual(usage.paidPercent, 0)
+    }
 }

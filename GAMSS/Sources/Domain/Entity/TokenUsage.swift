@@ -36,4 +36,17 @@ struct TokenUsage: Equatable {
         guard let dailyLimit, dailyLimit > 0 else { return 0 }
         return min(100, (usedTokens * 100) / dailyLimit)
     }
+
+    /// 오늘 기준 유료 토큰 사용률 — 오늘 유료로 빠져나간 몫(usedTokens - dailyLimit)과
+    /// 남은 유료 잔액(paidBalance)을 더해 "오늘 기준 유료 가용량"을 구성하고, 그중
+    /// 사용분의 비율을 구한다. `percent`(무료+유료 합산)와 달리 무료 한도는 분모에서
+    /// 아예 뺀 "유료만" 기준값이다. 평생 누적 구매량이 아니라 "오늘" 기준이라는 한계가
+    /// 있다 — 서버가 누적 구매량 필드를 추가하면 그 값으로 교체되어야 한다.
+    var paidPercent: Int {
+        guard let dailyLimit else { return 0 }
+        let paidUsedToday = max(usedTokens - dailyLimit, 0)
+        let todayPaidCapacity = paidUsedToday + paidBalance
+        guard todayPaidCapacity > 0 else { return 0 }
+        return min(100, (paidUsedToday * 100) / todayPaidCapacity)
+    }
 }

@@ -14,10 +14,6 @@ final class TokenUsageDetailViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
-    /// 유료 토큰 총 구매량 데이터가 서버에 없어 정확한 사용률을 낼 수 없다.
-    /// 서버가 해당 필드를 추가하기 전까지 고정값 0으로 둔다 (임의 추정값을 보여주지 않는다).
-    let paidPercent = 0
-
     private let getTokenUsageUseCase: GetTokenUsageUseCase
 
     init(getTokenUsageUseCase: GetTokenUsageUseCase) {

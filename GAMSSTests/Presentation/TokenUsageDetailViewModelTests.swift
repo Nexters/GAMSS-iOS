@@ -47,10 +47,4 @@ final class TokenUsageDetailViewModelTests: XCTestCase {
         XCTAssertEqual(sut.errorMessage, "토큰 사용량을 불러오지 못했어요")
         XCTAssertNil(sut.tokenUsage)
     }
-
-    func test_paidPercent_isFixedPlaceholderZero() {
-        let sut = makeSUT(result: .failure(SummaryError.inferenceFailed()))
-
-        XCTAssertEqual(sut.paidPercent, 0)
-    }
 }

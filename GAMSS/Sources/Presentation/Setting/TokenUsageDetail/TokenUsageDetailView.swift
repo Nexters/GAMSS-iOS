@@ -48,7 +48,7 @@ struct TokenUsageDetailView: View {
                         .foregroundStyle(Color.colorGray600)
                 }
 
-                card(title: "유료 토큰", percent: viewModel.paidPercent) {
+                card(title: "유료 토큰", percent: usage.paidPercent) {
                     Button(action: navigateToShop) {
                         Text("구매하기")
                             .typography(.body5Medium)
