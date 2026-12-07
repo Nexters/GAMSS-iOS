@@ -48,6 +48,9 @@ struct ClickerGameView: View {
             if viewModel.isShowingScoreBoard {
                 ClickerScoreBoardOverlay(
                     records: viewModel.scoreRecords,
+                    isSaveFailed: viewModel.isSaveFailed,
+                    isSavingRecord: viewModel.isSavingRecord,
+                    onRetrySave: viewModel.retrySaveRecord,
                     onRestart: viewModel.restart,
                     onExit: { dismiss() }
                 )
@@ -165,6 +168,9 @@ struct ClickerGameView: View {
 
 private struct ClickerScoreBoardOverlay: View {
     let records: [ClickerScoreRecord]
+    let isSaveFailed: Bool
+    let isSavingRecord: Bool
+    let onRetrySave: () -> Void
     let onRestart: () -> Void
     let onExit: () -> Void
     
@@ -179,7 +185,12 @@ private struct ClickerScoreBoardOverlay: View {
                     .typography(.subtitle2)
                     .foregroundStyle(Color.colorGray900)
                     .padding(.top, 28)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, isSaveFailed ? 12 : 24)
+
+                if isSaveFailed {
+                    saveFailureNotice
+                        .padding(.bottom, 16)
+                }
                 
                 dashedDivider
                     .padding(.bottom, 18)
@@ -230,6 +241,23 @@ private struct ClickerScoreBoardOverlay: View {
         }
     }
     
+    private var saveFailureNotice: some View {
+        HStack(spacing: 8) {
+            Text("이번 기록을 저장하지 못했어요")
+                .typography(.body5Medium)
+                .foregroundStyle(Color.colorRed)
+
+            Button(action: onRetrySave) {
+                Text(isSavingRecord ? "저장 중..." : "다시 저장")
+                    .typography(.body5Medium)
+                    .foregroundStyle(Color.colorGray900)
+                    .underline()
+            }
+            .buttonStyle(.plain)
+            .disabled(isSavingRecord)
+        }
+    }
+
     private var dashedDivider: some View {
         GeometryReader { geo in
             Path { path in

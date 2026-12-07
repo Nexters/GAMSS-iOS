@@ -36,6 +36,8 @@ final class ClickerGameViewModel: ObservableObject {
     @Published private(set) var visibleCompletionBonus: Int? = nil
     @Published private(set) var visibleTimeBonus: Int? = nil
     @Published private(set) var scoreRecords: [ClickerScoreRecord] = []
+    @Published private(set) var isSaveFailed: Bool = false
+    @Published private(set) var isSavingRecord: Bool = false
 
     private let saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase
     private let calculateClickerGameScoreUseCase: CalculateClickerGameScoreUseCase
@@ -44,6 +46,9 @@ final class ClickerGameViewModel: ObservableObject {
     private var countdownTask: Task<Void, Never>?
     private var scoreAnimationTask: Task<Void, Never>?
     private var hasSavedCurrentRound = false
+    private var pendingSaveScore: Int?
+    /// 저장 요청 도중 다시하기를 누르면 이전 판의 결과가 새 판 상태를 덮지 않도록 구분한다.
+    private var roundID = 0
 
     init(
         saveClickerGameRecordUseCase: SaveClickerGameRecordUseCase,
@@ -147,6 +152,10 @@ final class ClickerGameViewModel: ObservableObject {
         }
 
         hasSavedCurrentRound = false
+        pendingSaveScore = nil
+        isSaveFailed = false
+        isSavingRecord = false
+        roundID += 1
         isFinished = false
         isPlaying = false
         isShowingScoreBoard = false
@@ -292,22 +301,41 @@ final class ClickerGameViewModel: ObservableObject {
         }
     }
 
+    func retrySaveRecord() {
+        guard isSaveFailed, !isSavingRecord else { return }
+        requestSaveRecord()
+    }
+
     private func saveCurrentRound() {
         guard !hasSavedCurrentRound else { return }
         hasSavedCurrentRound = true
+        pendingSaveScore = score
+        requestSaveRecord()
+    }
 
-        let score = score
+    /// 실패하면 목록은 마지막으로 성공한 서버 기록을 그대로 두고, 다시 저장할 수 있게 점수를 남겨 둔다.
+    private func requestSaveRecord() {
+        guard let score = pendingSaveScore else { return }
+
+        let roundID = roundID
+        isSavingRecord = true
 
         Task { [weak self] in
             guard let self else { return }
 
             do {
                 try await saveClickerGameRecordUseCase.execute(score: score)
+                guard roundID == self.roundID else { return }
+                self.pendingSaveScore = nil
+                self.isSaveFailed = false
+                self.loadScoreRecords()
             } catch {
                 Log.error("클리커 기록 저장 실패: \(error)")
+                guard roundID == self.roundID else { return }
+                self.isSaveFailed = true
             }
 
-            self.loadScoreRecords()
+            self.isSavingRecord = false
         }
     }
 
