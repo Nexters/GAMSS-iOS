@@ -23,7 +23,9 @@ struct ClickerGameView: View {
                 statsRow
                     .padding(.horizontal, Spacing.spacing600)
                     .padding(.top, 30)
-                    .zIndex(1)
+
+                bonusLabels
+                    .padding(.top, Spacing.spacing300)
                 
                 GeometryReader { geo in
                     let boardSize = min(geo.size.width - 40, geo.size.height)
@@ -107,32 +109,24 @@ struct ClickerGameView: View {
                 Rectangle()
                     .stroke(Color.colorGray950, lineWidth: 1.5)
             )
-            .overlay(alignment: .bottom) {
-                bonusLabels
-                    .fixedSize()
-                    .alignmentGuide(.bottom) { $0[.top] - Spacing.spacing300 }
-            }
     }
 
+    /// 문구가 나타나도 아래 보드가 밀리지 않도록 두 줄 자리를 항상 차지하고, 투명도만 바꾼다.
     private var bonusLabels: some View {
         VStack(spacing: Spacing.spacing050) {
-            if let completionBonus = viewModel.visibleCompletionBonus {
-                bonusLabel("클리어 보너스 +\(completionBonus)")
-            }
-            if let timeBonus = viewModel.visibleTimeBonus {
-                bonusLabel("시간 보너스 +\(timeBonus)")
-            }
+            bonusLabel(viewModel.visibleCompletionBonus.map { "클리어 보너스 +\($0)" })
+            bonusLabel(viewModel.visibleTimeBonus.map { "시간 보너스 +\($0)" })
         }
         .animation(.easeOut(duration: 0.2), value: viewModel.visibleCompletionBonus)
         .animation(.easeOut(duration: 0.2), value: viewModel.visibleTimeBonus)
     }
 
-    private func bonusLabel(_ text: String) -> some View {
-        Text(text)
+    private func bonusLabel(_ text: String?) -> some View {
+        Text(text ?? " ")
             .typography(.subtitle4)
             .monospacedDigit()
             .foregroundStyle(Color.colorGray900)
-            .transition(.opacity)
+            .opacity(text == nil ? 0 : 1)
     }
     
     private var restartColumn: some View {
